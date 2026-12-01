@@ -28,6 +28,17 @@ Mở **http://localhost:5174**. Cổng 5174 được chọn để tránh các �
 
 Với database mới, ứng dụng tạo tài khoản quản trị viên từ hai biến môi trường ở trên. Đăng nhập để tạo phòng và đăng vật phẩm. Với database đã có quản trị viên, chỉ cần chạy `./start.sh`.
 
+### Nhập danh mục ban đầu (tùy chọn)
+
+Sau lần khởi động đầu tiên với tài khoản quản trị viên, dừng ứng dụng bằng `Ctrl+C`. Từ thư mục dự án, dùng lệnh sau với database chưa có phòng hoặc vật phẩm. Cần có lệnh `sqlite3`.
+
+```bash
+sqlite3 -bail auction.db < server/starter-data.sql
+./start.sh
+```
+
+Tệp SQL nhập 3 phòng và 7 vật phẩm vào hàng đợi của tài khoản quản trị viên hiện tại. Chạy lệnh nhập một lần. Các thay đổi sau đó trên giao diện được lưu trong `auction.db`.
+
 ### Chạy từng thành phần
 
 ```bash
