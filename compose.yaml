@@ -1,0 +1,20 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:9090:9090"
+    environment:
+      AUCTION_ADMIN_USERNAME: ${AUCTION_ADMIN_USERNAME:-admin}
+      AUCTION_ADMIN_PASSWORD: ${AUCTION_ADMIN_PASSWORD:?Set AUCTION_ADMIN_PASSWORD for initial admin setup}
+    volumes:
+      - auction-data:/data
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    ports:
+      - "5174:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+volumes:
+  auction-data:

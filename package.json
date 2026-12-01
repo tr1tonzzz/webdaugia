@@ -1,0 +1,9 @@
+{
+  "name": "hust-auction",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "test": "python3 tests/integration.py"
+  }
+}

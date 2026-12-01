@@ -1,0 +1,120 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T5]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{tgheros}
+  \renewcommand{\familydefault}{\sfdefault}
+\else
+  \usepackage{fontspec}
+  \setmainfont{texgyreheros-regular.otf}[
+    BoldFont=texgyreheros-bold.otf,
+    ItalicFont=texgyreheros-italic.otf,
+    BoldItalicFont=texgyreheros-bolditalic.otf]
+\fi
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor,enumitem,array,tabularx,titlesec,hyperref,graphicx,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{hustprimary}{HTML}{003563}
+\definecolor{hustred}{HTML}{CE1628}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{2em}
+\setlist[itemize]{leftmargin=1.3em,itemsep=2pt,topsep=2pt}
+\titleformat{\section}{\large\bfseries\color{hustprimary}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{10pt}{3pt}
+\hypersetup{pdftitle={Báo cáo buổi đầu - Hệ thống đấu giá trực tuyến},pdfauthor={Bùi Huy Hoàng; Phạm Hải Nam}}
+\pagestyle{plain}
+\begin{document}
+{\small\bfseries\color{hustred}LẬP TRÌNH MẠNG}
+\par\vspace{6pt}
+{\LARGE\bfseries\color{hustprimary}Hệ thống đấu giá trực tuyến}
+\par\vspace{5pt}
+Ý tưởng, kiến trúc và giao thức dự kiến
+\par\vspace{10pt}
+\begin{tabular}{@{}ll@{}}
+\textbf{Sinh viên:} & Bùi Huy Hoàng - 20235719\\
+ & Phạm Hải Nam - 20235791
+\end{tabular}
+
+\section*{1. Ý tưởng đề tài}
+Xây dựng ứng dụng đấu giá trực tuyến có giao diện đồ họa. Người bán đăng vật phẩm; người mua tìm kiếm, tham gia phòng và đặt giá. Server quản lý các phòng, giá hiện tại, thời hạn và kết quả; mỗi phòng giới thiệu lần lượt vật phẩm theo hàng đợi.
+
+\section*{2. Các chức năng dự kiến}
+\begin{itemize}
+  \item \textbf{Tài khoản và phiên:} đăng ký, quản lý tài khoản, đăng nhập, đăng xuất; kiểm soát quyền truy cập phòng.
+  \item \textbf{Phòng:} tạo, liệt kê, tham gia và rời phòng. Tại một thời điểm, mỗi người chỉ được tham gia \textbf{một phòng}.
+  \item \textbf{Vật phẩm:} tạo, xóa; lưu thông tin vật phẩm, giá khởi điểm, thời gian đấu giá và giá bán ngay. Dự kiến chỉ cho xóa khi vật phẩm chưa bắt đầu đấu giá.
+  \item \textbf{Hàng đợi:} tổ chức FIFO, vật phẩm đăng trước được giới thiệu trước; xem vật phẩm đã, đang và sẽ đấu giá trong phòng.
+  \item \textbf{Tìm kiếm:} theo khung giờ hoặc thông tin vật phẩm. Từ kết quả tìm kiếm, cho phép tham gia phòng để chờ hoặc đấu giá nếu phiên đang diễn ra.
+  \item \textbf{Thống kê và nhật ký:} xem các phiên đã tham gia, kết quả và ghi log hoạt động.
+  \item \textbf{Giao diện đồ họa:} thao tác tài khoản, phòng, vật phẩm và đặt giá qua GUI. Đây là chức năng cần thực hiện theo đề bài.
+\end{itemize}
+
+\section*{3. Quy tắc tổ chức đấu giá}
+\begin{itemize}
+  \item Mức giá mới phải cao hơn giá hiện tại ít nhất \textbf{10.000 đồng}. Khi chấp nhận, server thông báo giá mới tới các client trong phòng.
+  \item Khi thời gian còn \textbf{30 giây}, server gửi cảnh báo gần hết giờ tới tất cả người tham gia.
+  \item Nếu có giá mới hợp lệ trong 30 giây cuối, \textbf{đặt lại thời gian còn 30 giây}, không phải cộng thêm 30 giây.
+  \item Mua ngay theo giá bán ngay thì vật phẩm được chốt bán ngay. Khi hết giờ hoặc mua ngay, ghi kết quả và chuyển sang vật phẩm tiếp theo trong hàng đợi.
+\end{itemize}
+
+\section*{4. Vai trò và luồng sử dụng}
+Người dùng đăng nhập, tìm vật phẩm, tham gia phòng và đặt giá. Server kiểm tra điều kiện; GUI hiển thị giá mới, cảnh báo và kết quả.
+
+\newpage
+\section*{5. Kiến trúc hệ thống dự kiến}
+\begin{center}
+\resizebox{\linewidth}{!}{\input{architecture.tex}}
+\end{center}
+Client dự kiến có giao diện đồ họa, giữ một kết nối TCP riêng với server C; phần giao tiếp mạng ở client được lập trình bằng C. Thư viện GUI sẽ được lựa chọn khi triển khai. Server quản lý tài khoản, phòng, vật phẩm và thời gian. SQLite là hệ quản trị cơ sở dữ liệu nhúng, được server dùng để đọc / ghi dữ liệu trực tiếp, không cần một máy chủ cơ sở dữ liệu riêng. Các client trao đổi với server và nhận thông báo cập nhật qua kết nối đang có.
+
+\section*{6. Các kiến thức lập trình mạng áp dụng}
+\textbf{Thiết lập kết nối TCP}
+\begin{itemize}
+  \item Server: \texttt{socket()} $\rightarrow$ \texttt{bind()} $\rightarrow$ \texttt{listen()} $\rightarrow$ \texttt{accept()}.
+  \item Client: \texttt{socket()} $\rightarrow$ \texttt{connect()}; hai phía gửi / nhận bằng \texttt{send()} và \texttt{recv()}, đóng kết nối bằng \texttt{close()}.
+\end{itemize}
+
+\textbf{Ghép kênh I/O và I/O không chặn}
+\begin{itemize}
+  \item Dùng \texttt{poll()} theo dõi socket lắng nghe và các socket client, xử lý khi có sự kiện đọc / ghi.
+  \item Đặt socket không chặn bằng \texttt{fcntl()} và \texttt{O\_NONBLOCK}; nếu chưa có dữ liệu thì quay lại vòng lặp phục vụ kết nối khác.
+  \item Giữ bộ đệm nhận, hàng đợi gửi và vị trí đã gửi riêng cho từng kết nối. Đóng socket và giải phóng bộ đệm khi kết nối kết thúc.
+\end{itemize}
+
+\textbf{Xử lý luồng byte và giao thức ứng dụng}\par
+TCP truyền luồng byte có thứ tự nhưng không giữ ranh giới bản tin. Vì vậy cần quy định cách đóng khung, tích lũy dữ liệu nhận và gửi tiếp phần chưa gửi hết. Trường số nhiều byte trong phần đầu bản tin dự kiến dùng thứ tự byte mạng (big-endian).
+
+\section*{7. Phân chia xử lý tại server}
+Server dự kiến dùng vòng lặp sự kiện để xử lý các socket sẵn sàng đọc / ghi. Khi nhận đủ bản tin, server tách và xử lý lệnh tương ứng. Server kiểm tra và ghi nhận giá mới, gửi cập nhật tới phòng. Bộ quản lý thời gian phát cảnh báo khi còn 30 giây, đặt lại thời hạn sau giá hợp lệ ở cuối phiên và chốt kết quả. Hàng đợi chuyển sang vật phẩm kế tiếp.
+
+\newpage
+\section*{8. Giao thức ứng dụng dự kiến}
+\textbf{Giao thức tầng giao vận:} TCP, phù hợp trao đổi lệnh và kết quả cần truyền tin cậy, có thứ tự. Trên kết nối này, ứng dụng tự quy định loại bản tin, tham số, phản hồi và trạng thái xử lý theo quy tắc thống nhất giữa client và server.
+
+\textbf{Đóng khung bản tin ở tầng ứng dụng:}
+\begin{center}
+\fbox{\strut Độ dài nội dung: 4 byte}\quad+\quad
+\fbox{\strut Nội dung dạng văn bản UTF-8}
+\end{center}
+Độ dài tính theo số byte của phần nội dung, là số nguyên không dấu 32 bit theo thứ tự byte mạng (big-endian); dự kiến dùng \texttt{htonl()} / \texttt{ntohl()} để chuyển đổi. Bên nhận tích lũy đủ 4 byte độ dài rồi đủ phần nội dung mới xử lý; nếu còn dữ liệu thì tiếp tục tách bản tin kế tiếp.
+
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}p{2.7cm}X@{}}
+Yêu cầu & Các nhóm lệnh: tài khoản, phòng, tạo / xóa vật phẩm, tìm kiếm, đặt giá, mua ngay, thống kê.\\
+Phản hồi & \texttt{OK} hoặc \texttt{ERROR}, kèm mã yêu cầu để client nhận biết lệnh được trả lời.\\
+Thông báo & Giá mới, cảnh báo còn 30 giây, thời hạn sau khi đặt lại và kết quả kết thúc phiên.
+\end{tabularx}
+
+\textbf{Ví dụ nội dung trao đổi, chưa gồm 4 byte độ dài:}
+\begin{quote}\small\ttfamily
+Client gửi: BID 17 12 210000\\
+Server trả: OK 17\\
+Server thông báo tới phòng: PRICE\_UPDATE 12 210000
+\end{quote}
+Trong ví dụ, 17 là mã định danh yêu cầu (request ID), 12 là mã vật phẩm, 210000 là số tiền VND. Nếu giá không hợp lệ, server có thể trả \texttt{ERROR 17 PRICE\_TOO\_LOW}. Phản hồi trả cho bên gửi lệnh; thông báo gửi tới các client trong phòng. Tên lệnh và trường dữ liệu sẽ được thống nhất khi triển khai.
+
+\textbf{Dữ liệu cần lưu:} tài khoản và phiên đăng nhập; phòng và quyền tham gia; vật phẩm và thứ tự hàng đợi; các lượt giá, kết quả và log hoạt động. Các dữ liệu này phục vụ xem thông tin, tìm kiếm và thống kê.
+
+\end{document}

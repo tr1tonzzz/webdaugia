@@ -1,0 +1,203 @@
+% Ho tro pdfLaTeX, XeLaTeX va LuaLaTeX tren Overleaf.
+% XeLaTeX/LuaLaTeX: nap truc tiep TeX Gyre Heros tu TeX Live.
+% pdfLaTeX: dung TeX Gyre Heros, font sans serif gan Helvetica/Arial.
+% Khong can beamerthemeHUST.sty. Anh nen HUST trong images/ la tuy chon.
+\documentclass[t,aspectratio=169,11pt]{beamer}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[utf8]{inputenc}
+  \usepackage[T5]{fontenc}
+  \usepackage{tgheros}
+  \renewcommand{\familydefault}{\sfdefault}
+\else
+  \usepackage{fontspec}
+  \setmainfont{texgyreheros-regular.otf}[
+    BoldFont=texgyreheros-bold.otf,
+    ItalicFont=texgyreheros-italic.otf,
+    BoldItalicFont=texgyreheros-bolditalic.otf]
+  \setsansfont{texgyreheros-regular.otf}[
+    BoldFont=texgyreheros-bold.otf,
+    ItalicFont=texgyreheros-italic.otf,
+    BoldItalicFont=texgyreheros-bolditalic.otf]
+\fi
+\usefonttheme{professionalfonts}
+\usepackage{array,graphicx,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{hustprimary}{HTML}{003563}
+\definecolor{hustred}{HTML}{CE1628}
+\setbeamersize{text margin left=0.65cm,text margin right=0.65cm}
+\setbeamercolor{normal text}{fg=black,bg=white}
+\setbeamercolor{structure}{fg=hustprimary}
+\setbeamercolor{frametitle}{fg=white,bg=hustprimary}
+\setbeamercolor{title}{fg=hustprimary}
+\setbeamerfont{frametitle}{size=\large,series=\bfseries}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize item}{--}
+\setbeamertemplate{itemize subitem}{--}
+\setlength{\parskip}{0.2em}
+\hypersetup{unicode=true,colorlinks=true,urlcolor=hustprimary}
+
+% Nen goc khi co anh. Chi tai file .tex van bien dich duoc.
+\newif\ifHustBackground
+\newcommand{\HustBackground}[1]{%
+  \HustBackgroundfalse
+  \setbeamertemplate{background canvas}{}%
+  \IfFileExists{images/hust-blue-169-#1.png}{%
+    \HustBackgroundtrue
+    \setbeamertemplate{background canvas}{%
+      \includegraphics[width=\paperwidth,height=\paperheight]{images/hust-blue-169-#1.png}}%
+  }{%
+    \IfFileExists{hust-blue-169-#1.png}{%
+      \HustBackgroundtrue
+      \setbeamertemplate{background canvas}{%
+        \includegraphics[width=\paperwidth,height=\paperheight]{hust-blue-169-#1.png}}%
+    }{}%
+  }%
+}
+\setbeamertemplate{frametitle}{%
+  \nointerlineskip
+  \begin{beamercolorbox}[wd=\paperwidth,ht=0.62cm,dp=0.2cm,leftskip=0.5cm]{frametitle}
+    \usebeamerfont{frametitle}\insertframetitle
+  \end{beamercolorbox}
+  {\color{hustred}\hrule height 0.5pt}
+  \vspace{0.25cm}
+}
+\setbeamertemplate{footline}{%
+  \ifHustBackground\else
+    \hspace*{0.65cm}{\color{hustred}\bfseries\scriptsize HUST}
+  \fi
+  \hfill
+  \hspace*{0.4cm}\vspace*{0.75cm}
+}
+
+
+
+% Nội dung đề xuất cho buổi trình bày đầu tiên.
+% Biên dịch bằng XeLaTeX, LuaLaTeX hoặc pdfLaTeX.
+\title{ĐỀ XUẤT ĐỀ TÀI}
+\subtitle{Hệ thống đấu giá trực tuyến}
+\author{Học phần: Lập trình mạng}
+\date{}
+\renewcommand{\arraystretch}{1.35}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\tabcolsep}{6pt}
+\begin{document}
+
+{\HustBackground{title}
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture,overlay]
+    \node[anchor=north west,xshift=0.7cm,yshift=-2.3cm,text width=11.1cm]
+      at (current page.north west) {%
+        {\raggedright\LARGE\bfseries\color{hustprimary}\inserttitle\par}
+        \vspace{0.35cm}
+        {\raggedright\large\bfseries\insertsubtitle\par}
+        \vspace{0.5cm}
+        {\raggedright\normalsize\insertauthor\par}
+      };
+  \end{tikzpicture}
+\end{frame}}
+
+\HustBackground{content-hust-full}
+
+\begin{frame}{Ý tưởng đề tài}
+\raggedright
+Xây dựng ứng dụng đấu giá trực tuyến có giao diện đồ họa, theo mô hình client--server.
+\vspace{0.45cm}
+\begin{itemize}
+  \setlength{\itemsep}{0.3cm}
+  \item Người bán tạo phòng và đăng vật phẩm.
+  \item Người mua tham gia phòng, theo dõi giá và đặt giá.
+  \item Hệ thống cập nhật giá, chốt người thắng khi hết giờ.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Tài khoản và phòng đấu giá}
+\raggedright
+\begin{itemize}
+  \setlength{\itemsep}{0.3cm}
+  \item Đăng ký, quản lý tài khoản; đăng nhập và quản lý phiên.
+  \item Tạo, liệt kê phòng; kiểm soát quyền truy cập phòng.
+  \item Tham gia, rời phòng; mỗi người chỉ tham gia \textbf{một phòng tại một thời điểm}.
+  \item Xem vật phẩm đã, đang và sẽ đấu giá trong từng phòng.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Vật phẩm, tra cứu và lịch sử}
+\raggedright
+\begin{itemize}
+  \setlength{\itemsep}{0.25cm}
+  \item Tạo, xóa vật phẩm; nhập thông tin, giá khởi điểm, thời lượng và giá bán ngay.
+  \item Quản lý \textbf{hàng đợi FIFO}: vật phẩm đăng trước được giới thiệu trước.
+  \item Tìm theo khung giờ hoặc thông tin vật phẩm; từ kết quả tìm kiếm, tham gia phòng để chờ hoặc đấu giá.
+  \item Xem thống kê các phiên đã tham gia và kết quả.
+  \item Ghi log hoạt động của người dùng và phiên đấu giá.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Quy tắc tổ chức đấu giá}
+\raggedright
+\begin{itemize}
+  \setlength{\itemsep}{0.27cm}
+  \item Giá đặt hợp lệ phải cao hơn giá hiện tại \textbf{ít nhất 10.000 đồng}; server thông báo giá mới tới phòng.
+  \item Khi còn \textbf{30 giây}, gửi cảnh báo gần hết giờ tới tất cả người tham gia.
+  \item Có giá mới hợp lệ trong 30 giây cuối: \textbf{đặt lại thời gian còn 30 giây}.
+  \item Mua ngay theo giá bán ngay: chốt bán, không cần chờ hết phiên.
+  \item Hết giờ: xác định kết quả và chuyển sang vật phẩm tiếp theo trong hàng đợi.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Kiến trúc hệ thống dự kiến}
+\raggedright
+\begin{center}
+\resizebox{0.95\linewidth}{!}{\input{architecture.tex}}
+\end{center}
+\vspace{0.2cm}
+\begin{itemize}
+  \setlength{\itemsep}{0.18cm}
+  \item Client có giao diện đồ họa; phần giao tiếp mạng dùng TCP socket bằng C.
+  \item Server kiểm tra giá, quản lý thời gian và gửi cập nhật tới phòng.
+  \item Cơ sở dữ liệu SQLite được server truy cập trực tiếp.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Giao thức ứng dụng dự kiến}
+\raggedright
+Quy định \textbf{client và server gửi gì, hiểu và trả lời ra sao} trên kết nối TCP.
+\par\vspace{0.25cm}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|L{2.6cm}|L{4.1cm}|L{6.1cm}|}
+\hline
+\textbf{Loại bản tin} & \textbf{Hướng gửi} & \textbf{Ví dụ ý nghĩa}\\ \hline
+Yêu cầu & Client $\rightarrow$ Server & Đặt giá 210.000đ cho một vật phẩm\\ \hline
+Phản hồi & Server $\rightarrow$ Client gửi yêu cầu & Chấp nhận hoặc từ chối mức giá\\ \hline
+Thông báo & Server $\rightarrow$ Các client trong phòng & Giá mới là 210.000đ\\ \hline
+\end{tabular}
+\par\vspace{0.25cm}
+\textbf{Cách tách bản tin trên TCP:} thêm 4 byte ghi độ dài trước nội dung, để bên nhận biết cần đọc bao nhiêu byte cho mỗi bản tin.
+\end{frame}
+
+\begin{frame}{Luồng trao đổi khi đặt giá}
+\raggedright
+\begin{enumerate}
+  \setlength{\itemsep}{0.35cm}
+  \item Người dùng nhập mức giá muốn đặt.
+  \item Client gửi yêu cầu tới server qua kết nối TCP.
+  \item Server kiểm tra phòng, thời hạn và bước giá tối thiểu 10.000 đồng.
+  \item Nếu hợp lệ, server ghi nhận giá mới và cập nhật cho các client trong phòng.
+\end{enumerate}
+\vspace{0.4cm}
+Nếu giá không hợp lệ, server gửi thông báo để người dùng đặt lại.
+\end{frame}
+
+\begin{frame}{Kiến thức lập trình mạng áp dụng}
+\raggedright
+\begin{itemize}
+  \setlength{\itemsep}{0.28cm}
+  \item \textbf{Socket API:} socket() tạo socket; server dùng bind(), listen(), accept(); client dùng connect().
+  \item \textbf{Gửi / nhận:} send(), recv(), bộ đệm và xử lý số byte thực tế đã gửi / nhận.
+  \item \textbf{Ghép kênh I/O:} poll() theo dõi nhiều socket, kết hợp I/O không chặn (non-blocking I/O).
+  \item \textbf{Giao thức ứng dụng:} đóng khung bản tin, thứ tự trao đổi và thứ tự byte mạng.
+\end{itemize}
+\end{frame}
+
+\end{document}

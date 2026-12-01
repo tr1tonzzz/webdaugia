@@ -1,0 +1,13 @@
+node_modules/
+frontend/dist/
+server/auction-server
+*.db
+*.db-wal
+*.db-shm
+*.log
+.DS_Store
+__pycache__/
+*.tsbuildinfo
+
+/output/backups/
+/server/auction-server.dSYM/
