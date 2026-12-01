@@ -1710,7 +1710,7 @@ function App() {
                         Tên hiển thị
                         <input
                           name="display_name"
-                          placeholder="Ví dụ: Nguyễn Minh Anh"
+                          placeholder="Tên hiển thị"
                           required
                           maxLength={40}
                           autoComplete="name"
@@ -1756,7 +1756,7 @@ function App() {
                       name="name"
                       required
                       maxLength={40}
-                      placeholder="Ví dụ: Góc máy ảnh & ống kính"
+                      placeholder="Tên phòng đấu giá"
                       autoFocus
                     />
                   </label>
@@ -1819,7 +1819,7 @@ function App() {
                       name="name"
                       required
                       maxLength={60}
-                      placeholder="Ví dụ: Máy ảnh Fujifilm X100"
+                      placeholder="Tên vật phẩm"
                       autoFocus
                     />
                   </label>

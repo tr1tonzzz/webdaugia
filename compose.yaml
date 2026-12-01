@@ -4,8 +4,8 @@ services:
     ports:
       - "127.0.0.1:9090:9090"
     environment:
-      AUCTION_ADMIN_USERNAME: ${AUCTION_ADMIN_USERNAME:-admin}
-      AUCTION_ADMIN_PASSWORD: ${AUCTION_ADMIN_PASSWORD:?Set AUCTION_ADMIN_PASSWORD for initial admin setup}
+      - AUCTION_ADMIN_USERNAME
+      - AUCTION_ADMIN_PASSWORD
     volumes:
       - auction-data:/data
     restart: unless-stopped

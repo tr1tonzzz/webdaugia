@@ -1,6 +1,6 @@
 # Đấu giá — Đấu giá trực tuyến
 
-Đồ án **Lập trình mạng HUST**: backend và toàn bộ giao tiếp mạng bằng **C/POSIX socket**, frontend **React + TypeScript**. Server tự cài HTTP, SSE và giao thức TCP có framing; không dùng Node.js, Express hay Python làm backend. Python hỗ trợ kiểm tra khởi động và tạo dữ liệu demo.
+Đồ án **Lập trình mạng HUST**: backend và toàn bộ giao tiếp mạng bằng **C/POSIX socket**, frontend **React + TypeScript**. Server tự cài HTTP, SSE và giao thức TCP có framing; không dùng Node.js, Express hay Python làm backend. Python hỗ trợ kiểm tra khởi động.
 
 ## Chạy nhanh (macOS / Linux)
 
@@ -14,34 +14,29 @@ sudo apt-get install build-essential libsqlite3-dev libssl-dev python3 nodejs np
 # macOS: cài Command Line Tools nếu chưa có; SQLite/CommonCrypto dùng từ SDK.
 xcode-select --install
 
-# Tại thư mục project:
-./start.sh --demo
+# Tại thư mục project, lần đầu khởi tạo database:
+printf 'Tên đăng nhập quản trị viên: '
+read -r AUCTION_ADMIN_USERNAME
+printf 'Mật khẩu quản trị viên: '
+read -rs AUCTION_ADMIN_PASSWORD
+printf '\n'
+export AUCTION_ADMIN_USERNAME AUCTION_ADMIN_PASSWORD
+./start.sh
 ```
 
 Mở **http://localhost:5174**. Cổng 5174 được chọn để tránh các ứng dụng khác thường dùng 5173. Script tự build C, cài dependency frontend nếu thiếu và khởi chạy hai tiến trình. `Ctrl+C` dừng cả hai.
 
-`--demo` tạo **3 phòng, 7 vật phẩm, 3 tài khoản** qua API thật. Nếu database đã có phòng, seed sẽ bỏ qua. Không xóa hoặc reset dữ liệu. Các phiên demo chưa tự bắt đầu: đăng nhập `admin`, vào phòng máy ảnh, bấm **Bắt đầu** ở hàng đợi.
-
-| Tài khoản | Mật khẩu demo | Vai trò |
-|---|---|---|
-| `admin` | `Demo@12345` | Admin duy nhất; quản lý cả ba phòng |
-| `minhanh` | `Demo@12345` | Người đặt giá ở phòng máy ảnh |
-| `hoangnam` | `Demo@12345` | Người đặt giá ở phòng âm thanh |
-
-Dùng hai trình duyệt hoặc hai phiên riêng để demo nhiều người. Token lưu trong `sessionStorage`, nên các tab có thể dùng tài khoản khác nhau. Thành viên tồn tại theo tài khoản, không phụ thuộc số socket/tab.
+Với database mới, ứng dụng tạo tài khoản quản trị viên từ hai biến môi trường ở trên. Đăng nhập để tạo phòng và đăng vật phẩm. Với database đã có quản trị viên, chỉ cần chạy `./start.sh`.
 
 ### Chạy từng thành phần
 
 ```bash
 make -C server
-# Lần đầu với DB mới: thiết lập admin qua biến môi trường.
-# Với DB cũ: chỉ định username có sẵn, không cần đổi mật khẩu.
-AUCTION_ADMIN_USERNAME=admin AUCTION_ADMIN_PASSWORD='ChangeThisPassword' ./server/auction-server 8080 9090 auction.db
+# Với database mới, thiết lập hai biến môi trường như ở phần Chạy nhanh.
+./server/auction-server 8080 9090 auction.db
 # Terminal khác:
 npm --prefix frontend ci
 npm run dev
-# Terminal khác, tùy chọn:
-python3 server/seed_demo.py
 ```
 
 - HTTP: `127.0.0.1:8080`; React/Vite proxy `/api` đến C, cùng origin ở trình duyệt.
@@ -56,14 +51,15 @@ python3 server/seed_demo.py
 ### Docker (tùy chọn)
 
 ```bash
-AUCTION_ADMIN_PASSWORD='ChangeThisPassword' docker compose up --build
+# Với database mới, thiết lập hai biến môi trường như ở phần Chạy nhanh.
+docker compose up --build
 # React + nginx: http://localhost:5174
 # TCP: localhost:9090
 # Dừng nhưng giữ dữ liệu:
 docker compose down
 ```
 
-Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. Để seed Docker, mở tạm API bằng port mapping loopback `127.0.0.1:8080:8080` cho backend rồi chạy `python3 server/seed_demo.py`; hoặc đăng nhập admin để tạo phòng/vật phẩm trong giao diện. Không cần seed để ứng dụng hoạt động. Cấu hình Docker được cung cấp nhưng chưa được chạy kiểm chứng nếu máy không có Docker.
+Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. Đăng nhập bằng tài khoản quản trị viên để tạo phòng và vật phẩm.
 
 ## Đáp ứng yêu cầu đề bài
 
@@ -100,7 +96,6 @@ Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. �
 9. Người tham gia tự chọn hạn mức khi đăng ký và chỉnh trong Tài khoản. Chỉ món mua thành công (`sold`) mới tính vào đã sử dụng; đặt giá không trừ. Bid/mua ngay không được vượt hạn mức còn lại; hạ hạn mức phải đủ đã sử dụng và giá đang dẫn đầu. Server kiểm lại khi chốt trong cùng transaction.
 10. Hệ thống có một admin duy nhất: tạo phòng, đăng/xóa món queued, bật/tạm dừng FIFO, xem phòng và log quản trị. Participant không có các quyền này. Admin không được đặt giá/mua.
 11. Tìm kiếm theo tên/mô tả dùng SQLite LIKE (không phân biệt hoa thường ASCII; không bỏ dấu tiếng Việt). Bộ lọc giờ dùng `scheduled_at`, nếu chưa hẹn dùng `created_at`. Đây không phải dự báo giờ FIFO chính xác. Kết quả tối đa 100 món.
-12. Không tự đăng ký người dùng demo lúc server chạy. Seed là thao tác riêng, có lựa chọn.
 
 ## Cấu trúc project
 
@@ -112,7 +107,6 @@ frontend/src/style.css      Responsive, màu sắc, bố cục
 frontend/vite.config.ts     Development proxy đến backend C
 frontend/nginx.conf         Production proxy/SSE trong Docker
 start.sh                    Chạy và dọn hai tiến trình
-server/seed_demo.py         Tạo dữ liệu demo qua API
 ```
 
 ## Phạm vi và giới hạn
@@ -129,6 +123,6 @@ Giao diện chỉ hiển thị chức năng: danh sách/lọc phòng, tìm vật
 
 ## Cập nhật theo nhận xét giảng viên — 27/10/2026
 
-Đã triển khai một admin, hạn mức chỉ trừ khi mua thành công, ràng buộc phòng khi dẫn đầu, mã lỗi nghiệp vụ và đặc tả giao thức đầy đủ. Chạy `./start.sh --demo` để thiết lập `admin` làm admin khi DB chưa có role; với DB mới chỉ chế độ demo dùng mật khẩu `Demo@12345`. Chạy thường hoặc chạy binary lần đầu cần chỉ định `AUCTION_ADMIN_USERNAME`; tài khoản admin mới cần thêm `AUCTION_ADMIN_PASSWORD`. DB đã có admin thì dùng lại admin đó, không tạo thêm hoặc reset password qua biến môi trường.
+Đã triển khai một admin, hạn mức chỉ trừ khi mua thành công, ràng buộc phòng khi dẫn đầu, mã lỗi nghiệp vụ và đặc tả giao thức đầy đủ. Chạy thường hoặc chạy binary lần đầu cần chỉ định `AUCTION_ADMIN_USERNAME`; tài khoản admin mới cần thêm `AUCTION_ADMIN_PASSWORD`. DB đã có admin thì dùng lại admin đó, không tạo thêm hoặc reset password qua biến môi trường.
 
 Server nâng cấp DB cũ trong transaction, giữ tài khoản/phiên/kết quả đã mua; chuyển quản trị phòng và item chưa chốt về admin. Người dùng cũ chưa có hạn mức tự chọn cần vào **Tài khoản → Hạn mức chi tiêu** để điều chỉnh; migration chỉ ghi nhận số tiền đã mua và các giá cũ còn dẫn đầu. Sao lưu DB bằng SQLite backup trước lần chạy nâng cấp nếu cần giữ bản cũ.
