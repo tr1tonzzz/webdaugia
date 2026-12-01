@@ -9,5 +9,8 @@ server/auction-server
 __pycache__/
 *.tsbuildinfo
 
-/output/backups/
+/docs/
+/output/
+/tools/
+/tests/
 /server/auction-server.dSYM/

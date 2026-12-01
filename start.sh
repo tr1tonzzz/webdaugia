@@ -37,7 +37,7 @@ else:
 PY
 # Ensure the launched process owns the service; never seed an existing unrelated server.
 kill -0 "$server_pid"
-if [[ "${1:-}" == "--demo" ]]; then python3 tools/seed_demo.py; fi
+if [[ "${1:-}" == "--demo" ]]; then python3 server/seed_demo.py; fi
 node frontend/node_modules/vite/bin/vite.js --host 0.0.0.0 --port 5174 --strictPort --config frontend/vite.config.ts frontend &
 frontend_pid=$!
 echo 'Đấu giá: http://localhost:5174 | Ctrl+C để dừng cả hai server.'

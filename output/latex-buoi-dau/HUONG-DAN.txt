@@ -1,4 +1,0 @@
-Gói gồm 9 slide Beamer và tài liệu đề xuất 3 trang.
-Nội dung đã đối chiếu với đề bài đấu giá do người dùng cung cấp; xem slides/doi-chieu-de-bai.md.
-Biên dịch main.tex trong từng thư mục bằng XeLaTeX, LuaLaTeX hoặc pdfLaTeX.
-Giữ architecture.tex cùng thư mục với main.tex và giữ nguyên thư mục images.
