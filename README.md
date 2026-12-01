@@ -128,12 +128,3 @@ Reactor tối đa 256 socket, JSON đầu vào 64 KiB, HTTP header 8 KiB, output
 
 Không có WebSocket/UDP: TCP tin cậy, HTTP request-response và SSE push phù hợp bài toán này. Cổng TCP demo trả response theo thứ tự request; chỉ SSE đẩy sự kiện bất đồng bộ, CLI tự gọi `room` để lấy giá mới.
 
-## Giao diện ứng dụng
-
-Giao diện chỉ hiển thị chức năng: danh sách/lọc phòng, tìm vật phẩm, tạo/tham gia phòng, đăng bán, hàng đợi, đặt giá/mua ngay, thông báo phòng, lịch sử, nhật ký hoạt động và tài khoản. Các phần giới thiệu, banner quảng bá, chỉ báo cổng/socket và màn giải thích giao thức đã được bỏ khỏi UI. Nhật ký dùng tên hành động tiếng Việt.
-
-## Cập nhật theo nhận xét giảng viên — 27/10/2026
-
-Đã triển khai một admin, hạn mức chỉ trừ khi mua thành công, ràng buộc phòng khi dẫn đầu, mã lỗi nghiệp vụ và đặc tả giao thức đầy đủ. Chạy thường hoặc chạy binary lần đầu cần chỉ định `AUCTION_ADMIN_USERNAME`; tài khoản admin mới cần thêm `AUCTION_ADMIN_PASSWORD`. DB đã có admin thì dùng lại admin đó, không tạo thêm hoặc reset password qua biến môi trường.
-
-Server nâng cấp DB cũ trong transaction, giữ tài khoản/phiên/kết quả đã mua; chuyển quản trị phòng và item chưa chốt về admin. Người dùng cũ chưa có hạn mức tự chọn cần vào **Tài khoản → Hạn mức chi tiêu** để điều chỉnh; migration chỉ ghi nhận số tiền đã mua và các giá cũ còn dẫn đầu. Sao lưu DB bằng SQLite backup trước lần chạy nâng cấp nếu cần giữ bản cũ.
