@@ -1,0 +1,36 @@
+export const imageOptions: Record<string, string> = {
+  "fujifilm-x100": "Fujifilm X100",
+  "olympus-trip": "Olympus Trip 35",
+  "nikon-fm2": "Nikon FM2",
+  "canon-eos-m50": "Canon EOS M50",
+  "canon-fd": "Ống kính Canon FD 50mm",
+  camera: "Máy ảnh và ống kính",
+  camera2: "Máy ảnh lấy liền",
+  lens: "Máy ảnh cổ điển",
+  "tripod-real": "Máy ảnh trên chân máy",
+  "turntable-real": "Mâm đĩa than",
+  headphones: "Tai nghe nền vàng",
+  headphones2: "Tai nghe chụp tai",
+  speaker: "Loa Bluetooth",
+  watch: "Đồng hồ dây kim loại",
+  watch2: "Đồng hồ dây da",
+  watch3: "Đồng hồ mặt sáng",
+  computer: "Máy tính làm việc",
+  monitor: "Màn hình máy tính",
+  keyboard: "Bàn phím",
+  mouse: "Chuột máy tính",
+  lamp: "Đèn bàn",
+  book: "Sách",
+  postcard: "Phong cảnh minh họa bưu thiếp",
+  studio: "Đèn trong studio",
+  scooter: "Xe hai bánh",
+};
+export function defaultImage(category = "") {
+  return ({
+    "Máy ảnh": "camera",
+    "Âm thanh": "headphones2",
+    "Đồng hồ": "watch2",
+    "Công nghệ": "monitor",
+    "Sưu tầm": "book",
+  } as Record<string, string>)[category] || "book";
+}

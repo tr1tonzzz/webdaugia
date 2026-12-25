@@ -240,6 +240,38 @@ static int has_column(const char *name) {
     sqlite3_finalize(q);
     return found;
 }
+static int image_key_ok(const char *key) {
+    static const char *keys[] = {
+        "canon-fd",
+        "fujifilm-x100",
+        "olympus-trip",
+        "camera",
+        "camera2",
+        "headphones",
+        "headphones2",
+        "watch",
+        "watch2",
+        "mouse",
+        "keyboard",
+        "computer",
+        "monitor",
+        "speaker",
+        "lamp",
+        "book",
+        "scooter",
+        "postcard",
+        "lens",
+        "tripod-real",
+        "turntable-real",
+        "watch3",
+        "studio",
+        "nikon-fm2",
+        "canon-eos-m50", NULL
+    };
+    for (int i = 0; keys[i]; i++)
+        if (!strcmp(key, keys[i])) return 1;
+    return 0;
+}
 static int username_ok(const char *s);
 static void initialize(void) {
     execsql(
@@ -263,11 +295,17 @@ static void initialize(void) {
         "CREATE TABLE IF NOT EXISTS bids(id INTEGER PRIMARY KEY,item_id INTEGER NOT NULL "
         "REFERENCES items(id),user_id INTEGER NOT NULL REFERENCES users(id),amount INTEGER NOT "
         "NULL,kind TEXT NOT NULL,created_at INTEGER NOT NULL);"
+        "CREATE TABLE IF NOT EXISTS participations(item_id INTEGER NOT NULL REFERENCES items(id),"
+        "user_id INTEGER NOT NULL REFERENCES users(id),joined_at INTEGER NOT NULL,"
+        "PRIMARY KEY(item_id,user_id));"
+        "CREATE INDEX IF NOT EXISTS participations_user ON participations(user_id,item_id);"
         "CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,user_id INTEGER,room_id "
         "INTEGER,action TEXT NOT NULL,detail TEXT NOT NULL,created_at INTEGER NOT NULL);"
         "CREATE INDEX IF NOT EXISTS bids_item ON bids(item_id,id);CREATE INDEX IF NOT EXISTS "
         "items_room ON items(room_id,status,id);");
     execsql("BEGIN IMMEDIATE");
+    if (!scalar("SELECT count(*) FROM pragma_table_info('items') WHERE name='image_key' AND ?=0", 0))
+        execsql("ALTER TABLE items ADD COLUMN image_key TEXT NOT NULL DEFAULT ''");
     int legacy = !has_column("spending_limit");
     if (!has_column("role"))
         execsql("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'participant' CHECK(role IN ('admin','participant'))");
@@ -314,7 +352,12 @@ static void initialize(void) {
         sqlite3_bind_int64(q, 1, admin); sqlite3_step(q); sqlite3_finalize(q);
         audit(admin, 0, "ADMIN_PROVISIONED", "Đã thiết lập quản trị viên duy nhất");
     }
-    execsql("UPDATE users SET display_name='admin' WHERE role='admin'");
+    /* Recover known participation from bids and current live memberships on upgrade. */
+    execsql("INSERT OR IGNORE INTO participations(item_id,user_id,joined_at) "
+            "SELECT item_id,user_id,min(created_at) FROM bids GROUP BY item_id,user_id;"
+            "INSERT OR IGNORE INTO participations(item_id,user_id,joined_at) "
+            "SELECT i.id,u.id,unixepoch() FROM items i JOIN users u ON u.room_id=i.room_id "
+            "WHERE i.status='live' AND u.role='participant';");
     execsql("COMMIT");
 }
 /* 3. Auction scheduler. Only this reactor changes prices, deadlines, or item states. */
@@ -333,6 +376,12 @@ static void advance_room(long long room) {
         return;
     q = prepare("UPDATE items SET status='live',ends_at=unixepoch()+duration,warned=0 WHERE id=?");
     sqlite3_bind_int64(q, 1, id);
+    sqlite3_step(q);
+    sqlite3_finalize(q);
+    q = prepare("INSERT OR IGNORE INTO participations(item_id,user_id,joined_at) "
+                "SELECT ?,id,unixepoch() FROM users WHERE room_id=? AND role='participant'");
+    sqlite3_bind_int64(q, 1, id);
+    sqlite3_bind_int64(q, 2, room);
     sqlite3_step(q);
     sqlite3_finalize(q);
     audit(0, room, "ITEM_STARTED", "Vật phẩm tiếp theo đã bắt đầu");
@@ -419,6 +468,7 @@ static void action(const char *j, Buf *out) {
     long long u = auth(token), room = num(j, "room_id"), id = num(j, "item_id");
     const char *err = NULL, *code = "INVALID_ARGUMENT";
     Buf data = {0};
+    char detail[240] = "";
     int mut = 0;
     execsql("BEGIN IMMEDIATE");
 #define FAIL(s)                                                                                    \
@@ -429,7 +479,7 @@ static void action(const char *j, Buf *out) {
 #define DENY(c, s) do { code = (c); FAIL(s); } while (0)
     q = prepare("SELECT count(*) FROM json_each(?) WHERE "
                 "(key IN ('room_id','item_id','amount','spending_limit','start_price','buy_now','duration','scheduled_at','from','to') AND (type!='integer' OR typeof(value)!='integer')) "
-                "OR (key IN ('action','token','username','password','display_name','name','description','category','query') "
+                "OR (key IN ('action','token','username','password','display_name','name','description','category','query','image_key') "
                 "AND (type!='text' OR length(CAST(value AS BLOB))>4095 OR instr(value,char(0))>0))");
     bindstr(q, 1, j);
     int bad_fields = sqlite3_step(q) == SQLITE_ROW && sqlite3_column_int(q, 0);
@@ -512,6 +562,8 @@ static void action(const char *j, Buf *out) {
     } else if (!strcmp(a, "search")) {
         const char *term = get(j, "query");
         long long from = num(j, "from"), to = num(j, "to");
+        if (from < 0 || to < 0 || (from && to && from > to))
+            FAIL("Khoảng thời gian tìm kiếm không hợp lệ");
         Buf sql = {0};
         add(&sql, ITEM_SQL);
         add(&sql, " WHERE (r.password_hash='' OR r.owner_id=?1 OR r.id=(SELECT room_id FROM users "
@@ -529,7 +581,7 @@ static void action(const char *j, Buf *out) {
         sqlite3_bind_int64(q, 4, to);
         rows(&data, q);
     } else {
-        if (!u)
+        if (!u && strcmp(a, "room"))
             DENY("UNAUTHORIZED", "Phiên đăng nhập không hợp lệ hoặc đã hết hạn");
         long long current = scalar("SELECT coalesce(room_id,0) FROM users WHERE id=?", u),
                   owner = scalar("SELECT owner_id FROM rooms WHERE id=?", room);
@@ -562,6 +614,7 @@ static void action(const char *j, Buf *out) {
             q = prepare("UPDATE users SET spending_limit=? WHERE id=?");
             sqlite3_bind_int64(q, 1, limit); sqlite3_bind_int64(q, 2, u);
             sqlite3_step(q); sqlite3_finalize(q);
+            snprintf(detail, sizeof(detail), "Hạn mức tổng: %lld VND", limit);
             mut = 1;
             user_data(&data, u);
         } else if (!strcmp(a, "create_room")) {
@@ -613,6 +666,14 @@ static void action(const char *j, Buf *out) {
             sqlite3_bind_int64(q, 2, u);
             sqlite3_step(q);
             sqlite3_finalize(q);
+            if (!is_admin(u)) {
+                q = prepare("INSERT OR IGNORE INTO participations(item_id,user_id,joined_at) "
+                            "SELECT id,?,unixepoch() FROM items WHERE room_id=? AND status='live'");
+                sqlite3_bind_int64(q, 1, u);
+                sqlite3_bind_int64(q, 2, room);
+                sqlite3_step(q);
+                sqlite3_finalize(q);
+            }
             mut = 1;
             add(&data, "{}");
         } else if (!strcmp(a, "leave")) {
@@ -628,8 +689,9 @@ static void action(const char *j, Buf *out) {
         } else if (!strcmp(a, "room")) {
             if (!owner)
                 DENY("ROOM_NOT_FOUND", "Phòng không tồn tại");
-            if (current != room && owner != u)
-                DENY("NOT_IN_ROOM", "Tham gia phòng để xem chi tiết");
+            int private_room = (int)scalar("SELECT password_hash!='' FROM rooms WHERE id=?", room);
+            if (private_room && current != room && owner != u)
+                DENY("NOT_IN_ROOM", "Tham gia phòng riêng để xem chi tiết");
             add(&data, "{\"items\":");
             Buf sql = {0};
             add(&sql, ITEM_SQL);
@@ -639,9 +701,13 @@ static void action(const char *j, Buf *out) {
             sqlite3_bind_int64(q, 1, room);
             rows(&data, q);
             add(&data, ",\"members\":");
-            q = prepare("SELECT id,display_name FROM users WHERE room_id=? ORDER BY id");
-            sqlite3_bind_int64(q, 1, room);
-            rows(&data, q);
+            if (current == room || owner == u) {
+                q = prepare("SELECT id,display_name FROM users WHERE room_id=? ORDER BY id");
+                sqlite3_bind_int64(q, 1, room);
+                rows(&data, q);
+            } else {
+                add(&data, "[]");
+            }
             add(&data, ",\"bids\":");
             q = prepare("SELECT b.id,b.item_id,b.amount,b.kind,b.created_at,u.display_name FROM "
                         "bids b JOIN users u ON b.user_id=u.id JOIN items i ON i.id=b.item_id "
@@ -661,6 +727,15 @@ static void action(const char *j, Buf *out) {
             if (!owner)
                 DENY("ROOM_NOT_FOUND", "Phòng không tồn tại");
             const char *n = get(j, "name"), *d = get(j, "description"), *c = get(j, "category");
+            const char *image = get(j, "image_key");
+            if (!*image) {
+                image = !strcmp(c, "Máy ảnh") ? "camera" :
+                        !strcmp(c, "Âm thanh") ? "headphones" :
+                        !strcmp(c, "Đồng hồ") ? "watch2" :
+                        !strcmp(c, "Công nghệ") ? "monitor" : "book";
+            }
+            if (!image_key_ok(image))
+                FAIL("Ảnh minh họa không hợp lệ");
             long long start = num(j, "start_price"), buy = num(j, "buy_now"),
                       duration = num(j, "duration"), scheduled = num(j, "scheduled_at");
             if (!*n || strlen(n) > 180 || strlen(d) > 2000 || strlen(c) > 80)
@@ -686,8 +761,37 @@ static void action(const char *j, Buf *out) {
             sqlite3_bind_int64(q, 10, scheduled);
             sqlite3_step(q);
             sqlite3_finalize(q);
-            fmt(&data, "{\"id\":%lld}", sqlite3_last_insert_rowid(db));
+            long long item_id = sqlite3_last_insert_rowid(db);
+            if (*image) {
+                q = prepare("UPDATE items SET image_key=? WHERE id=?");
+                bindstr(q, 1, image);
+                sqlite3_bind_int64(q, 2, item_id);
+                sqlite3_step(q);
+                sqlite3_finalize(q);
+            }
+            fmt(&data, "{\"id\":%lld}", item_id);
+            snprintf(detail, sizeof(detail), "Vật phẩm #%lld; giá đầu: %lld VND; mua ngay: %lld VND",
+                     sqlite3_last_insert_rowid(db), start, buy);
             mut = 1;
+        } else if (!strcmp(a, "set_item_image")) {
+            if (!is_admin(u))
+                DENY("FORBIDDEN", "Chỉ quản trị viên được đổi ảnh minh họa");
+            const char *image = get(j, "image_key");
+            if (!image_key_ok(image))
+                FAIL("Ảnh minh họa không hợp lệ");
+            q = prepare("SELECT room_id FROM items WHERE id=?");
+            sqlite3_bind_int64(q, 1, id);
+            room = sqlite3_step(q) == SQLITE_ROW ? sqlite3_column_int64(q, 0) : 0;
+            sqlite3_finalize(q);
+            if (!room) DENY("ITEM_NOT_FOUND", "Vật phẩm không tồn tại");
+            q = prepare("UPDATE items SET image_key=? WHERE id=?");
+            bindstr(q, 1, image);
+            sqlite3_bind_int64(q, 2, id);
+            sqlite3_step(q);
+            sqlite3_finalize(q);
+            snprintf(detail, sizeof(detail), "Ảnh minh họa vật phẩm #%lld: %s", id, image);
+            mut = 1;
+            add(&data, "{}");
         } else if (!strcmp(a, "start_room") || !strcmp(a, "pause_room")) {
             if (!is_admin(u))
                 DENY("FORBIDDEN", "Chỉ quản trị viên được điều khiển hàng đợi");
@@ -729,6 +833,7 @@ static void action(const char *j, Buf *out) {
                 sqlite3_bind_int64(q, 1, id);
                 sqlite3_step(q);
                 sqlite3_finalize(q);
+                snprintf(detail, sizeof(detail), "Xóa vật phẩm #%lld", id);
             } else {
                 if (current != room)
                     DENY("NOT_IN_ROOM", "Bạn chưa tham gia phòng này");
@@ -770,16 +875,18 @@ static void action(const char *j, Buf *out) {
                 sqlite3_finalize(q);
                 if (direct)
                     advance_room(room);
+                snprintf(detail, sizeof(detail), "Vật phẩm #%lld; giá: %lld VND", id, amount);
             }
             mut = 1;
             add(&data, "{}");
         } else if (!strcmp(a, "history")) {
-            Buf sql = {0};
-            add(&sql, ITEM_SQL);
-            add(&sql, " WHERE i.seller_id=?1 OR EXISTS(SELECT 1 FROM bids b WHERE b.item_id=i.id "
-                      "AND b.user_id=?1) ORDER BY i.id DESC");
-            q = prepare(sql.p);
-            free(sql.p);
+            q = prepare("SELECT i.*,s.display_name seller_name,w.display_name winner_name,"
+                        "r.name room_name,(SELECT max(b.amount) FROM bids b WHERE b.item_id=i.id "
+                        "AND b.user_id=?1) my_bid FROM items i JOIN users s ON s.id=i.seller_id "
+                        "LEFT JOIN users w ON w.id=i.winner_id JOIN rooms r ON r.id=i.room_id "
+                        "WHERE i.seller_id=?1 OR EXISTS(SELECT 1 FROM participations p "
+                        "WHERE p.item_id=i.id AND p.user_id=?1) OR EXISTS(SELECT 1 FROM bids b "
+                        "WHERE b.item_id=i.id AND b.user_id=?1) ORDER BY i.id DESC");
             sqlite3_bind_int64(q, 1, u);
             rows(&data, q);
         } else if (!strcmp(a, "logs")) {
@@ -801,7 +908,7 @@ done:
         add(out, "}");
     } else {
         if (mut) {
-            audit(u, room, a, "");
+            audit(u, room, a, detail);
             changed = 1;
         }
         execsql("COMMIT");

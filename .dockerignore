@@ -3,4 +3,6 @@
 **/*.db*
 **/*.log
 .git
+.local
+.env
 server/auction-server

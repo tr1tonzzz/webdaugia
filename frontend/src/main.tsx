@@ -37,6 +37,7 @@ import {
   Zap,
 } from "lucide-react";
 import "./style.css";
+import { defaultImage, imageOptions } from "./item-images";
 type User = {
   id: number;
   username: string;
@@ -68,6 +69,7 @@ type Item = {
   name: string;
   description: string;
   category: string;
+  image_key?: string;
   start_price: number;
   current_price: number;
   buy_now: number;
@@ -80,6 +82,7 @@ type Item = {
   seller_name: string;
   room_name: string;
   reason: string | null;
+  my_bid?: number | null;
 };
 type Bid = {
   id: number;
@@ -104,7 +107,7 @@ type Detail = {
   server_time: number;
 };
 type Modal =
-  "login" | "register" | "room" | "item" | "join" | "buy" | "delete" | null;
+  "login" | "register" | "room" | "item" | "image" | "join" | "buy" | "delete" | null;
 const actionLabel: Record<string, string> = {
   REGISTER: "Đăng ký tài khoản",
   LOGIN: "Đăng nhập",
@@ -116,6 +119,7 @@ const actionLabel: Record<string, string> = {
   join: "Tham gia phòng",
   leave: "Rời phòng",
   create_item: "Đăng bán vật phẩm",
+  set_item_image: "Đổi ảnh minh họa",
   delete_item: "Xóa vật phẩm",
   start_room: "Bắt đầu hàng đợi",
   pause_room: "Tạm dừng hàng đợi",
@@ -162,21 +166,24 @@ const iconFor = (c = "") =>
           ? Monitor
           : Package;
 function Art({
-  category,
+  item,
   large = false,
 }: {
-  category?: string;
+  item: Item;
   large?: boolean;
 }) {
+  const category = item.category;
   const Icon = iconFor(category);
+  const key = item.image_key || defaultImage(category);
   return (
     <div
       className={`product-art ${large ? "large" : ""} art-${["Công nghệ", "Âm thanh", "Đồng hồ", "Máy ảnh", "Sưu tầm"].indexOf(category || "") + 1}`}
     >
-      <div className="art-ring" />
-      <div className="art-ring second" />
-      <Icon strokeWidth={1.1} />
-      <span>{category || "BỘ SƯU TẬP"}</span>
+      <img src={`/items/${key}.webp`} alt={`Ảnh minh họa cho ${item.name}`}
+        loading={large ? "eager" : "lazy"}
+        onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling?.classList.add("visible"); }} />
+      <Icon className="art-fallback" strokeWidth={1.1} />
+      {large && <a className="image-credit" href="/items/credits.html" target="_blank" rel="noreferrer">Ảnh minh họa · Nguồn ảnh</a>}
     </div>
   );
 }
@@ -197,6 +204,7 @@ function App() {
   const [modal, setModal] = useState<Modal>(null);
   const [targetRoom, setTargetRoom] = useState<Room | null>(null);
   const [targetItem, setTargetItem] = useState<Item | null>(null);
+  const [imageChoice, setImageChoice] = useState("");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; error: boolean } | null>(
     null,
@@ -209,6 +217,10 @@ function App() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [mobile, setMobile] = useState(false);
+  const refreshRevision = useRef(0);
+  const viewKey = `${token}:${selected}:${page}`;
+  const currentView = useRef(viewKey);
+  currentView.current = viewKey;
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const notify = useCallback((text: string, error = false) => {
     setToast({ text, error });
@@ -240,23 +252,43 @@ function App() {
   const live = detail?.items.find((i) => i.status === "live");
   const queued = detail?.items.filter((i) => i.status === "queued") || [];
   const refresh = useCallback(async () => {
+    const revision = ++refreshRevision.current;
+    const key = `${token}:${selected}:${page}`;
+    const isCurrent = () =>
+      revision === refreshRevision.current && currentView.current === key;
     try {
-      setRooms(await api<Room[]>("rooms"));
+      const nextRooms = await api<Room[]>("rooms");
+      if (!isCurrent()) return;
+      const me = token ? await api<User[]>("me") : null;
+      if (!isCurrent()) return;
+      const nextDetail =
+        selected
+          ? await api<Detail>("room", { room_id: selected })
+          : null;
+      if (!isCurrent()) return;
+      const nextHistory =
+        token && page === "history" ? await api<Item[]>("history") : null;
+      const nextLogs =
+        token && page === "activity" ? await api<Event[]>("logs") : null;
+      if (!isCurrent()) return;
+      setRooms(nextRooms);
       setOnline(true);
-      if (token) {
-        const me = await api<User[]>("me");
-        setUser(me[0]);
-        if (selected)
-          setDetail(await api<Detail>("room", { room_id: selected }));
-        if (page === "history") setHistory(await api<Item[]>("history"));
-        if (page === "activity") setLogs(await api<Event[]>("logs"));
-      }
+      setUser(me?.[0] || null);
+      setDetail(nextDetail);
+      if (nextHistory) setHistory(nextHistory);
+      if (nextLogs) setLogs(nextLogs);
     } catch (e) {
+      if (!isCurrent()) return;
       const msg = (e as Error).message;
       if (e instanceof ApiError && e.code === "UNAUTHORIZED") {
         setToken("");
         setUser(null);
         setSelected(null);
+        setDetail(null);
+        setHistory([]);
+        setLogs([]);
+        setResults([]);
+        setModal(null);
         sessionStorage.removeItem("auction-token");
         notify("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", true);
       } else if (e instanceof ApiError && e.code === "NOT_IN_ROOM") {
@@ -272,7 +304,7 @@ function App() {
         );
       }
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
   }, [api, token, selected, page, notify]);
   useEffect(() => {
@@ -282,6 +314,11 @@ function App() {
   }, [refresh]);
   useEffect(() => {
     if (!token) return;
+    // Cloudflare Quick Tunnels buffer SSE. Refresh snapshots for temporary demos.
+    if (window.location.hostname.endsWith(".trycloudflare.com")) {
+      const timer = setInterval(() => void refresh(), 3000);
+      return () => clearInterval(timer);
+    }
     let debounce: ReturnType<typeof setTimeout>;
     const events = new EventSource(
       `/api/events?token=${encodeURIComponent(token)}`,
@@ -332,6 +369,12 @@ function App() {
     }
   }
   async function openRoom(r: Room) {
+    if (!r.private) {
+      setSelected(r.id);
+      setDetail(null);
+      setPage("rooms");
+      return;
+    }
     if (!user) {
       setModal("login");
       return;
@@ -347,20 +390,22 @@ function App() {
   }
   async function doSearch(e?: React.FormEvent) {
     e?.preventDefault();
+    const key = currentView.current;
     if (from && to && from > to) {
       notify("Thời gian bắt đầu phải trước thời gian kết thúc", true);
       return;
     }
     try {
-      setResults(
-        await api<Item[]>("search", {
-          query,
-          from: from ? Math.floor(new Date(from).getTime() / 1000) : 0,
-          to: to ? Math.floor(new Date(to).getTime() / 1000) : 0,
-        }),
-      );
+      const found = await api<Item[]>("search", {
+        query,
+        from: from ? Math.floor(new Date(from).getTime() / 1000) : 0,
+        to: to ? Math.floor(new Date(to).getTime() / 1000) : 0,
+      });
+      if (currentView.current !== key) return;
+      setResults(found);
       setPage("search");
       setSelected(null);
+      setDetail(null);
     } catch (e) {
       notify((e as Error).message, true);
     }
@@ -376,6 +421,8 @@ function App() {
         sessionStorage.setItem("auction-token", d.token);
         setToken(d.token);
         setUser(d.user[0]);
+        ++refreshRevision.current;
+        setResults([]);
         notify(`Chào ${d.user[0].display_name}!`);
       } else if (modal === "register") {
         await api("register", {
@@ -397,6 +444,7 @@ function App() {
       } else if (modal === "item" && selected) {
         await api("create_item", {
           ...form,
+          image_key: imageChoice,
           room_id: selected,
           start_price: Number(form.start_price),
           buy_now: Number(form.buy_now),
@@ -406,6 +454,9 @@ function App() {
             : 0,
         });
         notify("Vật phẩm đã được thêm vào cuối hàng đợi");
+      } else if (modal === "image" && targetItem) {
+        await api("set_item_image", { item_id: targetItem.id, image_key: imageChoice });
+        notify("Đã cập nhật ảnh minh họa");
       } else if (modal === "buy" && targetItem) {
         await api("buy_now", { item_id: targetItem.id });
         notify("Mua ngay thành công! Vật phẩm thuộc về bạn.");
@@ -703,6 +754,10 @@ function App() {
                     <button
                       className="button"
                       onClick={() => {
+                        if (!user) {
+                          setModal("login");
+                          return;
+                        }
                         if (room) {
                           setTargetRoom(room);
                           setModal("join");
@@ -713,7 +768,7 @@ function App() {
                     </button>
                   )}
                   {isAdmin && (
-                    <button className="button" onClick={() => setModal("item")}>
+                    <button className="button" onClick={() => { setImageChoice(""); setModal("item"); }}>
                       <Plus size={17} /> Đăng bán
                     </button>
                   )}
@@ -738,7 +793,7 @@ function App() {
                       </div>
                       {live ? (
                         <>
-                          <Art category={live.category} large />
+                          <Art item={live} large />
                           <div className="auction-info">
                             <div className="eyebrow">
                               {live.category || "VẬT PHẨM"} · #{live.id}
@@ -978,7 +1033,7 @@ function App() {
                                 <span className="queue-number">
                                   {String(index + 1).padStart(2, "0")}
                                 </span>
-                                <Art category={i.category} />
+                                <Art item={i} />
                                 <div>
                                   <strong>{i.name}</strong>
                                   <span>{money(i.start_price)}</span>
@@ -988,6 +1043,12 @@ function App() {
                                       : `${i.duration} giây · Chờ tới lượt`}
                                   </small>
                                 </div>
+                                {isAdmin && (
+                                  <button className="icon-button" aria-label={`Đổi ảnh ${i.name}`}
+                                    onClick={() => { setTargetItem(i); setImageChoice(i.image_key || defaultImage(i.category)); setModal("image"); }}>
+                                    <Camera size={15} />
+                                  </button>
+                                )}
                                 {isAdmin && (
                                   <button
                                     className="icon-button"
@@ -1059,11 +1120,12 @@ function App() {
                             Thành viên
                           </h2>
                           <span className="count-pill">
-                            {detail.members.length}
+                            {room?.members || 0}
                           </span>
                         </div>
                         <div className="members">
-                          {detail.members.map((m) => (
+                          {user && (user.room_id === selected || room?.owner_id === user.id)
+                            ? detail.members.map((m) => (
                             <span key={m.id}>
                               <span className="owner-avatar">
                                 {m.display_name.charAt(0)}
@@ -1073,7 +1135,7 @@ function App() {
                                 <small>Quản trị viên</small>
                               )}
                             </span>
-                          ))}
+                          )) : <p className="muted">Tham gia phòng để xem thành viên.</p>}
                         </div>
                       </section>
                     </aside>
@@ -1106,7 +1168,7 @@ function App() {
                               .map((i) => (
                                 <tr key={i.id}>
                                   <td>
-                                    <strong>{i.name}</strong>
+                                    <div className="table-item"><Art item={i} /><strong>{i.name}</strong></div>
                                   </td>
                                   <td>
                                     <span
@@ -1210,7 +1272,7 @@ function App() {
               <div className="result-grid">
                 {results.map((i) => (
                   <article className="panel result-card" key={i.id}>
-                    <Art category={i.category} />
+                    <Art item={i} />
                     <div>
                       <span
                         className={`badge ${i.status === "live" ? "live" : ""}`}
@@ -1313,13 +1375,15 @@ function App() {
                             {history.map((i) => (
                               <tr key={i.id}>
                                 <td>
-                                  <strong>{i.name}</strong>
-                                  <small>{i.room_name}</small>
+                                  <div className="table-item">
+                                    <Art item={i} />
+                                    <div><strong>{i.name}</strong><small>{i.room_name}</small></div>
+                                  </div>
                                 </td>
                                 <td>
                                   {i.seller_id === user.id
                                     ? "Người bán"
-                                    : "Người đặt giá"}
+                                    : i.my_bid != null ? "Người đặt giá" : "Người tham gia"}
                                 </td>
                                 <td>
                                   <span
@@ -1338,6 +1402,8 @@ function App() {
                                     ) : (
                                       "—"
                                     )
+                                  ) : i.my_bid == null ? (
+                                    "Chưa đặt giá"
                                   ) : i.status === "sold" ? (
                                     i.winner_id === user.id ? (
                                       <span className="won">
@@ -1590,9 +1656,15 @@ function App() {
                         setBusy(true);
                         try {
                           await api("logout");
+                          ++refreshRevision.current;
                           sessionStorage.removeItem("auction-token");
                           setToken("");
                           setUser(null);
+                          setSelected(null);
+                          setDetail(null);
+                          setHistory([]);
+                          setLogs([]);
+                          setResults([]);
                           notify("Đã đăng xuất");
                         } catch (e) {
                           notify((e as Error).message, true);
@@ -1613,6 +1685,9 @@ function App() {
               )}
             </>
           )}
+          <footer className="asset-footer">
+            <a href="/items/credits.html" target="_blank" rel="noreferrer">Nguồn ảnh minh họa</a>
+          </footer>
         </main>
       </div>
       {toast && (
@@ -1666,6 +1741,7 @@ function App() {
                   register: "Bắt đầu cùng daugia",
                   room: "Tạo phòng đấu giá",
                   item: "Đăng bán vật phẩm",
+                  image: "Đổi ảnh minh họa",
                   join: "Tham gia phòng",
                   buy: "Xác nhận mua ngay",
                   delete: "Xóa vật phẩm đang chờ",
@@ -1679,6 +1755,7 @@ function App() {
                   register: "Tạo tài khoản và khám phá giá trị của riêng bạn.",
                   room: "Tạo không gian cho bộ sưu tập của bạn.",
                   item: "Vật phẩm sẽ được thêm vào cuối hàng đợi của phòng.",
+                  image: targetItem?.name || "",
                   join: targetRoom?.name || "",
                   buy: targetItem?.name || "",
                   delete: targetItem?.name || "",
@@ -1847,6 +1924,14 @@ function App() {
                       ))}
                     </select>
                   </label>
+                  <label>
+                    Ảnh minh họa
+                    <select value={imageChoice} onChange={(e) => setImageChoice(e.target.value)}>
+                      <option value="">Tự chọn theo danh mục</option>
+                      {Object.entries(imageOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>
+                  {imageChoice && <img className="image-preview" src={`/items/${imageChoice}.webp`} alt="Xem trước ảnh minh họa" />}
                   <div className="form-grid">
                     <label>
                       Giá khởi điểm (₫)
@@ -1897,6 +1982,16 @@ function App() {
                   </small>
                 </>
               )}
+              {modal === "image" && (
+                <>
+                  <label>Ảnh minh họa
+                    <select value={imageChoice} onChange={(e) => setImageChoice(e.target.value)} required>
+                      {Object.entries(imageOptions).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                    </select>
+                  </label>
+                  {imageChoice && <img className="image-preview" src={`/items/${imageChoice}.webp`} alt="Xem trước ảnh minh họa" />}
+                </>
+              )}
               {modal === "buy" && (
                 <div className="confirm-price">
                   <span>Giá mua ngay</span>
@@ -1939,6 +2034,7 @@ function App() {
                       register: "Tạo tài khoản",
                       room: "Tạo phòng",
                       item: "Thêm vào hàng đợi",
+                      image: "Lưu ảnh",
                       join: "Tham gia phòng",
                       buy: "Xác nhận mua ngay",
                       delete: "Xóa vật phẩm",

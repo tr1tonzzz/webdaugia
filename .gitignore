@@ -1,6 +1,7 @@
 node_modules/
 frontend/dist/
 server/auction-server
+client/auction-client
 *.db
 *.db-wal
 *.db-shm
@@ -9,8 +10,7 @@ server/auction-server
 __pycache__/
 *.tsbuildinfo
 
-/docs/
 /output/
-/tools/
-/tests/
 /server/auction-server.dSYM/
+/.local/
+/.env

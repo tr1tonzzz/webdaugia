@@ -1,0 +1,13 @@
+\begin{tikzpicture}[
+  nodebox/.style={draw=hustprimary,thick,align=center,minimum height=1.0cm,
+    text width=2.7cm,font=\small},
+  link/.style={<->,>=Stealth,thick,draw=hustprimary}]
+  \node[nodebox] (c1) at (0,0.85) {Client GUI 1};
+  \node[nodebox] (c2) at (0,-0.85) {Client GUI N};
+  \node[nodebox,text width=4.0cm,minimum height=2.6cm] (s) at (5.1,0)
+    {\textbf{Server C}\\poll() + I/O không chặn\\Phòng, giá, thời gian};
+  \node[nodebox,text width=2.1cm] (db) at (10.0,0) {Cơ sở dữ liệu\\SQLite};
+  \draw[link] (c1.east) -- node[above,font=\small]{TCP} ([yshift=0.85cm]s.west);
+  \draw[link] (c2.east) -- node[above,font=\small]{TCP} ([yshift=-0.85cm]s.west);
+  \draw[link] (s.east) -- node[above,font=\small]{Đọc / ghi} (db.west);
+\end{tikzpicture}

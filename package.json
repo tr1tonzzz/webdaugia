@@ -2,7 +2,10 @@
   "name": "hust-auction",
   "private": true,
   "scripts": {
+    "test": "python3 tests/integration.py",
+    "test:load": "python3 tools/load_test.py",
     "dev": "npm --prefix frontend run dev",
-    "build": "npm --prefix frontend run build"
+    "build": "npm --prefix frontend run build",
+    "test:tcp-load": "python3 tools/tcp_concurrency_test.py"
   }
 }

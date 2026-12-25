@@ -1,6 +1,12 @@
 # Đấu giá — Đấu giá trực tuyến
 
-Đồ án **Lập trình mạng HUST**: backend và toàn bộ giao tiếp mạng bằng **C/POSIX socket**, frontend **React + TypeScript**. Server tự cài HTTP, SSE và giao thức TCP có framing; không dùng Node.js, Express hay Python làm backend. Python hỗ trợ kiểm tra khởi động.
+Đồ án **Lập trình mạng HUST**: backend và client TCP minh họa dùng **C/POSIX socket**, frontend đồ họa dùng **React + TypeScript**. Trình duyệt gọi Fetch/EventSource; phần nhận và xử lý socket phía server viết bằng C. Server tự cài HTTP, SSE và giao thức TCP có framing; không dùng Node.js, Express hay Python làm backend. Python hỗ trợ kiểm tra khởi động.
+
+## Demo và triển khai
+
+- Chạy `python3 scripts/demo.py` để mở bản demo production với dữ liệu riêng và hai tài khoản người mua.
+- Kịch bản nói và thao tác trên web nằm ở [Kịch bản thuyết trình web](docs/KICH-BAN-THUYET-TRINH-WEB.md).
+- Xem [hướng dẫn deploy](docs/DEPLOY.md), [slide bảo vệ](docs/bao-ve.pptx) và [kịch bản demo](docs/DEFENSE.md).
 
 ## Chạy nhanh (macOS / Linux)
 
@@ -72,6 +78,10 @@ docker compose down
 
 Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. Đăng nhập bằng tài khoản quản trị viên để tạo phòng và vật phẩm.
 
+## Danh mục và luồng mẫu
+
+Bản demo tự bổ sung phòng, vật phẩm, một phòng riêng, phiên đang chạy và kết quả đã chốt. Xem [đối chiếu và hướng dẫn dữ liệu](docs/DOI-CHIEU-LUONG-DAU-GIA.md). Có thể bổ sung lại danh mục qua scripts/seed-catalog.py mà không xóa dữ liệu.
+
 ## Đáp ứng yêu cầu đề bài
 
 | Tiêu chí | Cách hiện thực / chỗ demo |
@@ -94,6 +104,43 @@ Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. �
 
 Đây là bảng đối chiếu tính năng, không cam kết điểm chấm của giảng viên.
 
+## Tài liệu để học và luyện demo
+
+- [Sổ tay bảo vệ Lập trình mạng](docs/SO-TAY-BAO-VE-LAP-TRINH-MANG.md): chức năng, công nghệ, giao thức, số đo tải và câu hỏi luyện tập.
+
+- [Sổ tay học hệ thống](docs/HUONG-DAN-HOC-HE-THONG.md): chạy dữ liệu học riêng, demo từng chức năng, HTTP/TCP/SSE, poll, buffer, timer, hạn mức, transaction, bản đồ code và câu hỏi tự kiểm tra.
+- [API thực hành](docs/API-THUC-HANH.md): đủ 20 action, request mẫu, tham số, quyền, dữ liệu trả về, mã lỗi và bài tập curl/client C.
+
+Đọc phần demo trong sổ tay trước, sau đó lần theo một request `bid` xuống server. Đây là tài liệu học, dùng cùng mã nguồn; không phải mẫu báo cáo nộp.
+
+## Kiểm thử và đối chiếu hiện hành
+
+Báo cáo rà soát ngày **06/12/2026**: [docs/AUDIT-20261206.md](docs/AUDIT-20261206.md).
+
+```bash
+npm test                    # 16 nhóm integration, server thật, DB/cổng tạm
+npm run test:tcp-load       # đo client TCP đồng thời trên DB/cổng tạm
+npm run build               # TypeScript và bản production
+npm run test:load -- --users 30 100 128 129 --rounds 12 --output /tmp/auction-load.json
+make -C client
+./client/auction-client 127.0.0.1 9090
+```
+
+Client C nhận một JSON mỗi dòng, tự gắn token sau login. Ví dụ nhập `{"action":"rooms"}`, sau đó login với tài khoản đã tạo và nhập `{"action":"me"}`. Client dùng `socket/connect/send/recv`, length prefix big-endian, gửi/nhận đủ byte và timeout 10 giây; không nhận SSE. Client Python trong `tools/tcp_client.py` vẫn là lựa chọn phụ.
+
+Kiểm thử trình duyệt tùy chọn dùng Playwright, tự tạo DB và hai tiến trình tạm, không đụng dữ liệu đang dùng:
+
+```bash
+npm install --no-save --prefix /tmp/auction-browser playwright
+PLAYWRIGHT_MODULE=/tmp/auction-browser/node_modules/playwright/index.mjs node tests/browser.mjs
+# Nếu chưa có Chromium cho Playwright: chạy /tmp/auction-browser/node_modules/.bin/playwright install chromium
+# Có thể đặt BROWSER_EXECUTABLE trỏ tới Chrome đã cài trên máy.
+```
+
+Thư mục `docs/`, `tests/`, `tools/` đã được bỏ khỏi danh sách Git ignore để tài liệu và kiểm thử đi cùng mã nguồn. `output/`, database và binary vẫn được bỏ qua.
+
+Xem [kết quả TCP đồng thời](docs/TCP-CONCURRENCY.md) và [đo HTTP/SSE](docs/PERFORMANCE.md).
+
 ## Quy tắc nghiệp vụ
 
 1. Giá là **số nguyên VND**, tối đa 1.000 tỷ; không dùng số thực để cộng tiền. Giá khởi điểm ≥10.000đ. Giá mua ngay ≥ giá đầu +10.000đ. Lượt đầu cũng phải cao hơn giá khởi điểm ít nhất 10.000đ.
@@ -113,6 +160,9 @@ Docker volume `auction-data` lưu DB. nginx proxy API và tắt buffering SSE. �
 ```text
 server/main.c               C: DB/auth → auction engine → protocol → poll reactor
 server/Makefile             macOS CommonCrypto / Linux OpenSSL
+client/main.c               Client TCP C/POSIX, giữ token và xử lý framing
+tests/integration.py        Kiểm thử HTTP/TCP với dữ liệu tạm
+tests/browser.mjs           Kiểm thử GUI, mobile và phản hồi muộn
 frontend/src/main.tsx       React, gọi API, EventSource, các màn hình và form
 frontend/src/style.css      Responsive, màu sắc, bố cục
 frontend/vite.config.ts     Development proxy đến backend C
@@ -128,3 +178,8 @@ Reactor tối đa 256 socket, JSON đầu vào 64 KiB, HTTP header 8 KiB, output
 
 Không có WebSocket/UDP: TCP tin cậy, HTTP request-response và SSE push phù hợp bài toán này. Cổng TCP demo trả response theo thứ tự request; chỉ SSE đẩy sự kiện bất đồng bộ, CLI tự gọi `room` để lấy giá mới.
 
+## Ảnh minh họa vật phẩm
+
+Ảnh WebP nằm trong `frontend/public/items/` và được phục vụ cùng website. Mỗi vật phẩm lưu khóa ảnh trong cột `image_key` của SQLite. Quản trị viên có thể chọn ảnh khi đăng bán hoặc đổi ảnh của vật phẩm đang chờ. Ảnh dùng để minh họa, một số ảnh đại diện cho nhóm sản phẩm.
+
+Nguồn, tác giả và giấy phép được ghi tại `frontend/public/items/credits.html` và `credits.json`. Khi nâng cấp, chạy `scripts/seed-item-images.py` để bổ sung ảnh cho dữ liệu còn trống. Script giữ nguyên ảnh đã chọn.
