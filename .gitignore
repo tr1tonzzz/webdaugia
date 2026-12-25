@@ -14,3 +14,4 @@ __pycache__/
 /server/auction-server.dSYM/
 /.local/
 /.env
+/docs/
