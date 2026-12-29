@@ -11,6 +11,7 @@ __pycache__/
 *.tsbuildinfo
 
 /output/
+/outputs/
 /server/auction-server.dSYM/
 /.local/
 /.env

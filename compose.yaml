@@ -1,6 +1,8 @@
 services:
   backend:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
     ports:
       - "127.0.0.1:${AUCTION_TCP_PORT:-9090}:9090"
     environment:
@@ -22,11 +24,27 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+      tcp-bridge:
+        condition: service_started
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
       interval: 15s
       timeout: 5s
       retries: 3
+    restart: unless-stopped
+  tcp-bridge:
+    image: node:22-alpine
+    working_dir: /app
+    command: ["node", "tcp-ws-bridge.js"]
+    environment:
+      AUCTION_TCP_HOST: backend
+      AUCTION_TCP_PORT: 9090
+      AUCTION_BRIDGE_BIND: 0.0.0.0
+    volumes:
+      - ./server/tcp-ws-bridge.js:/app/tcp-ws-bridge.js:ro
+    depends_on:
+      backend:
+        condition: service_healthy
     restart: unless-stopped
 volumes:
   auction-data:

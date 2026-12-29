@@ -15,7 +15,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 STATE = ROOT / ".local" / "demo"
-HTTP, TCP, WEB = 18080, 19090, 15174
+HTTP, TCP, BRIDGE, WEB = 18080, 19090, 18082, 15175
 
 
 def request(url, data=None):
@@ -60,18 +60,27 @@ def main():
     env.update(AUCTION_ADMIN_USERNAME=accounts["demo_admin"]["username"],
                AUCTION_ADMIN_PASSWORD=accounts["demo_admin"]["password"],
                AUCTION_BIND="127.0.0.1",
-               AUCTION_API_TARGET=f"http://127.0.0.1:{HTTP}")
+               AUCTION_API_TARGET=f"http://127.0.0.1:{HTTP}",
+               AUCTION_BRIDGE_TARGET=f"ws://127.0.0.1:{BRIDGE}")
     children = []
+    seed_catalog = False
     try:
         server = subprocess.Popen(["./server/auction-server", str(HTTP), str(TCP),
                                    str(STATE / "auction.db")], env=env)
         children.append(server)
+        bridge_env = env.copy()
+        bridge_env.update(AUCTION_TCP_HOST="127.0.0.1", AUCTION_TCP_PORT=str(TCP),
+                          AUCTION_BRIDGE_PORT=str(BRIDGE))
+        bridge = subprocess.Popen(["node", "server/tcp-ws-bridge.js"], cwd=ROOT,
+                                  env=bridge_env)
+        children.append(bridge)
         base = f"http://127.0.0.1:{HTTP}"
         wait_ready(server, base + "/api/health")
         with sqlite3.connect(STATE / "auction.db", timeout=5) as db:
             seeded = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='starter_catalog'").fetchone()
             if not seeded:
-                if db.execute("SELECT count(*) FROM rooms").fetchone()[0] == 0:
+                seed_catalog = db.execute("SELECT count(*) FROM rooms").fetchone()[0] == 0
+                if seed_catalog:
                     db.executescript((ROOT / "server/starter-data.sql").read_text())
             for name, display in (("demo_buyer", "Người mua 1"), ("demo_buyer2", "Người mua 2")):
                 account = accounts[name]
@@ -83,9 +92,10 @@ def main():
                         "spending_limit": 10000000}))
                     if not result.get("ok"):
                         raise RuntimeError(f"Không tạo được tài khoản demo: {result}")
-        subprocess.run([sys.executable, "scripts/seed-catalog.py", "--url", base,
-                        "--state", str(STATE / "catalog.json"), "--history", "--start-live"],
-                       check=True, env=env)
+        if seed_catalog:
+            subprocess.run([sys.executable, "scripts/seed-catalog.py", "--url", base,
+                            "--state", str(STATE / "catalog.json"), "--history", "--start-live"],
+                           check=True, env=env)
         subprocess.run([sys.executable, "scripts/seed-item-images.py", "--url", base],
                        check=True, env=env)
         web = subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "preview",
@@ -94,7 +104,7 @@ def main():
         children.append(web)
         wait_ready(web, f"http://127.0.0.1:{WEB}/api/health")
         print(f"\nMở http://127.0.0.1:{WEB} ở các cửa sổ trình duyệt riêng.", flush=True)
-        print(f"TCP: 127.0.0.1:{TCP} | Tài khoản demo: {credentials}", flush=True)
+        print(f"TCP: 127.0.0.1:{TCP} | WebSocket bridge: 127.0.0.1:{BRIDGE} | Tài khoản demo: {credentials}", flush=True)
         for name, account in accounts.items():
             print(f"  {name}: {account['password']}", flush=True)
         print("Ctrl+C để dừng. Dữ liệu demo được giữ trong .local/demo.", flush=True)

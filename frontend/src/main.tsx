@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import "./responsive.css";
+import { requestTcp } from "./network";
 import { imageOptions, defaultImage } from "./item-images";
 import { Art } from "./components/Art";
 import { RoomsOverview } from "./components/RoomsOverview";
@@ -96,15 +97,9 @@ function App() {
       action: string,
       params: Record<string, unknown> = {},
     ): Promise<T> => {
-      const response = await fetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, token, ...params }),
-      });
-      if (!response.ok)
-        throw new Error("Không thể tải dữ liệu. Vui lòng thử lại.");
-      const body = await response.json();
-      if (!body.ok) throw new ApiError(body.error, body.code);
+      const body = await requestTcp<T>({ action, token, ...params });
+      if (!body.ok)
+        throw new ApiError(body.error || "Yêu cầu bị từ chối.", body.code || "ERROR");
       setOnline(true);
       if (body.server_time) setOffset(body.server_time - Date.now() / 1000);
       return body.data as T;

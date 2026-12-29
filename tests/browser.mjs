@@ -14,26 +14,37 @@ const freePort = async () => {
   const s = createServer(); s.listen(0, '127.0.0.1'); await once(s, 'listening');
   const port = s.address().port; await new Promise(r => s.close(r)); return port;
 };
-const http = await freePort(), tcp = await freePort(), web = await freePort();
+const http = await freePort(), tcp = await freePort(), bridge = await freePort(), web = await freePort();
 const children = [];
 let browser;
 const errors = [];
+const websocketUrls = [];
+let browserActionHttpRequests = 0;
 const timeout = setTimeout(() => { for (const child of children) child.kill('SIGTERM'); }, 90000);
+async function ready(url, expectedStatus = 200) {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url)).status === expectedStatus) return; } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw Error(`Startup timeout: ${url}`);
+}
 try {
   children.push(spawn(join(root, 'server/auction-server'), [String(http), String(tcp), join(temp, 'test.db')], {
     env: { ...process.env, AUCTION_ADMIN_USERNAME: 'browser_admin', AUCTION_ADMIN_PASSWORD: 'Browser@12345' }, stdio: 'ignore',
   }));
-  children.push(spawn(process.execPath, [join(root, 'frontend/node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(web), '--strictPort'], {
-    cwd: join(root, 'frontend'), env: { ...process.env, AUCTION_API_TARGET: `http://127.0.0.1:${http}` }, stdio: 'ignore',
-  }));
-  async function ready(url) {
-    for (let i = 0; i < 100; i++) {
-      try { if ((await fetch(url)).ok) return; } catch {}
-      await new Promise(r => setTimeout(r, 100));
-    }
-    throw Error(`Startup timeout: ${url}`);
-  }
   await ready(`http://127.0.0.1:${http}/api/health`);
+  children.push(spawn(process.execPath, [join(root, 'server/tcp-ws-bridge.js')], {
+    cwd: root,
+    env: { ...process.env, AUCTION_TCP_HOST: '127.0.0.1', AUCTION_TCP_PORT: String(tcp), AUCTION_BRIDGE_PORT: String(bridge) },
+    stdio: 'ignore',
+  }));
+  // The bridge returns 404 at /; that response proves its HTTP/WS listener is ready.
+  await ready(`http://127.0.0.1:${bridge}/`, 404);
+  children.push(spawn(process.execPath, [join(root, 'frontend/node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', String(web), '--strictPort'], {
+    cwd: join(root, 'frontend'),
+    env: { ...process.env, AUCTION_API_TARGET: `http://127.0.0.1:${http}`, AUCTION_BRIDGE_TARGET: `ws://127.0.0.1:${bridge}` },
+    stdio: 'ignore',
+  }));
   await ready(`http://127.0.0.1:${web}`);
   const api = async (action, params = {}) => {
     const result = await (await fetch(`http://127.0.0.1:${http}/api/action`, {
@@ -65,6 +76,10 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
   const page = await context.newPage();
   page.on('pageerror', e => errors.push(e.message));
+  page.on('websocket', socket => websocketUrls.push(socket.url()));
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/action') browserActionHttpRequests++;
+  });
   await page.addInitScript(token => sessionStorage.setItem('auction-token', token), buyer);
   await page.goto(`http://127.0.0.1:${web}`);
   await page.getByRole('button', { name: 'Vào lại phòng' }).click();
@@ -83,27 +98,10 @@ try {
   await page.screenshot({ path: join(root, 'output/audit/mobile.png'), fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'Mobile horizontal overflow');
   await page.setViewportSize({ width: 1440, height: 1000 });
-  // Hold a private-room response, navigate to another screen, then release it.
-  let release, held, delivered;
-  const completed = new Promise(r => { delivered = r; });
-  const gate = new Promise(r => { release = r; });
-  const captured = new Promise(r => { held = r; });
-  let intercepted = false;
-  await page.route('**/api/action', async route => {
-    const body = route.request().postDataJSON();
-    if (body.action === 'room' && !intercepted) {
-      intercepted = true;
-      const response = await route.fetch(); held(); await gate;
-      await route.fulfill({ response }); delivered();
-    } else await route.continue();
-  });
-  await api('profile', { token: buyer, display_name: 'Người kiểm tra mới' });
-  await captured;
+  // Logging out clears private data even though the app communicates through WebSocket.
   await page.getByRole('button', { name: 'Tài khoản của tôi' }).click();
   await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).first().waitFor();
-  release();
-  await completed;
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.equal(await page.getByText('Vật phẩm riêng tư', { exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('auction-token')), null);
@@ -119,8 +117,10 @@ try {
   await adminPage.getByRole('button', { name: 'Đăng bán', exact: true }).waitFor();
   await adminPage.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
   await adminContext.close();
+  assert(websocketUrls.some(url => new URL(url).pathname === '/tcp'), 'Browser actions must open the /tcp WebSocket gateway');
+  assert.equal(browserActionHttpRequests, 0, 'Browser must not send actions through HTTP /api/action');
   assert.deepEqual(errors, []);
-  console.log('Browser PASS: admin/participant ACL, live room, mobile layout, stale response, logout privacy; no page errors.');
+  console.log('Browser PASS: admin/participant ACL, live room, mobile layout, WebSocket/TCP gateway, logout privacy; no page errors.');
 } finally {
   clearTimeout(timeout);
   if (browser) await browser.close();
