@@ -116,6 +116,14 @@ try {
     .getByRole('button', { name: 'Vào phòng', exact: true }).click();
   await adminPage.getByRole('button', { name: 'Đăng bán', exact: true }).waitFor();
   await adminPage.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
+  const adminOverview = adminPage.getByRole('heading', { name: 'Tổng quan quản trị' });
+  for (const label of ['Danh sách vật phẩm', 'Lịch sử hoạt động', 'Quản lý người dùng', 'Tài khoản của tôi']) {
+    await adminPage.getByRole('button', { name: label, exact: true }).click();
+    await adminOverview.waitFor({ state: 'hidden' });
+    assert.equal(await adminOverview.count(), 0, `Admin overview must not remain on ${label}`);
+  }
+  await adminPage.getByRole('button', { name: 'Quản trị phòng', exact: true }).click();
+  await adminOverview.waitFor();
   await adminContext.close();
   assert(websocketUrls.some(url => new URL(url).pathname === '/tcp'), 'Browser actions must open the /tcp WebSocket gateway');
   assert.equal(browserActionHttpRequests, 0, 'Browser must not send actions through HTTP /api/action');

@@ -573,35 +573,41 @@ function App() {
           </div>
         </header>
         <main>
-          <RoomsOverview
-            isAdmin={isAdmin} rooms={rooms} visibleRooms={visibleRooms}
-            roomQuery={roomQuery} setRoomQuery={setRoomQuery} query={query} setQuery={setQuery}
-            doSearch={doSearch} filter={filter} setFilter={setFilter}
-            privacyFilter={privacyFilter} setPrivacyFilter={setPrivacyFilter}
-            loading={loading} online={online} user={user} busy={busy} setModal={setModal}
-            mutate={mutate} openRoom={openRoom}
-          />
-          <RoomDetail
-            selected={selected || 0} room={room} user={user} isAdmin={isAdmin} busy={busy}
-            detail={detail} live={live} queued={queued} remaining={remaining} amount={amount}
-            now={now} queueEstimates={queueEstimates} navigate={navigate} setAmount={setAmount}
-            setTargetItem={setTargetItem} setTargetRoom={setTargetRoom} setImageChoice={setImageChoice}
-            setModal={setModal} mutate={mutate}
-          />
-          <AppPages
-            page={page} results={results} query={query} setQuery={setQuery} from={from} to={to}
-            setFrom={setFrom} setTo={setTo} doSearch={doSearch} user={user} isAdmin={isAdmin}
-            managedUsers={managedUsers} userQuery={userQuery} setUserQuery={setUserQuery}
-            profile={profile} profileId={profileId} navigate={navigate} history={history}
-            itemFilter={itemFilter} setItemFilter={setItemFilter} logs={logs} rooms={rooms}
-            historyRoomFilter={historyRoomFilter} setHistoryRoomFilter={setHistoryRoomFilter}
-            accountTab={accountTab} setAccountTab={setAccountTab} mutate={mutate} busy={busy}
-            refresh={refresh} setModal={setModal} openRoom={openRoom}
-            visibleUsers={visibleUsers} visibleHistory={visibleHistory} itemQuery={itemQuery}
-            setItemQuery={setItemQuery} won={won} spent={spent} setTargetItem={setTargetItem}
-            setTargetRoom={setTargetRoom} setImageChoice={setImageChoice} notify={notify}
-            setBusy={setBusy} api={api}
-          />
+          {page === "rooms" && !selected && (
+            <RoomsOverview
+              isAdmin={isAdmin} rooms={rooms} visibleRooms={visibleRooms}
+              roomQuery={roomQuery} setRoomQuery={setRoomQuery} query={query} setQuery={setQuery}
+              doSearch={doSearch} filter={filter} setFilter={setFilter}
+              privacyFilter={privacyFilter} setPrivacyFilter={setPrivacyFilter}
+              loading={loading} online={online} user={user} busy={busy} setModal={setModal}
+              mutate={mutate} openRoom={openRoom}
+            />
+          )}
+          {page === "rooms" && selected !== null && (
+            <RoomDetail
+              selected={selected} room={room} user={user} isAdmin={isAdmin} busy={busy}
+              detail={detail} live={live} queued={queued} remaining={remaining} amount={amount}
+              now={now} queueEstimates={queueEstimates} navigate={navigate} setAmount={setAmount}
+              setTargetItem={setTargetItem} setTargetRoom={setTargetRoom} setImageChoice={setImageChoice}
+              setModal={setModal} mutate={mutate}
+            />
+          )}
+          {page !== "rooms" && (
+            <AppPages
+              page={page} results={results} query={query} setQuery={setQuery} from={from} to={to}
+              setFrom={setFrom} setTo={setTo} doSearch={doSearch} user={user} isAdmin={isAdmin}
+              managedUsers={managedUsers} userQuery={userQuery} setUserQuery={setUserQuery}
+              profile={profile} profileId={profileId} navigate={navigate} history={history}
+              itemFilter={itemFilter} setItemFilter={setItemFilter} logs={logs} rooms={rooms}
+              historyRoomFilter={historyRoomFilter} setHistoryRoomFilter={setHistoryRoomFilter}
+              accountTab={accountTab} setAccountTab={setAccountTab} mutate={mutate} busy={busy}
+              refresh={refresh} setModal={setModal} openRoom={openRoom}
+              visibleUsers={visibleUsers} visibleHistory={visibleHistory} itemQuery={itemQuery}
+              setItemQuery={setItemQuery} won={won} spent={spent} setTargetItem={setTargetItem}
+              setTargetRoom={setTargetRoom} setImageChoice={setImageChoice} notify={notify}
+              setBusy={setBusy} api={api}
+            />
+          )}
         </main>
       </div>
       {toast && (
