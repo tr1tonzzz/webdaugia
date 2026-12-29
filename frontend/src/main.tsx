@@ -607,9 +607,6 @@ function App() {
             setTargetRoom={setTargetRoom} setImageChoice={setImageChoice} notify={notify}
             setBusy={setBusy} api={api}
           />
-          <footer className="asset-footer">
-            <a href="/items/credits.html" target="_blank" rel="noreferrer">Nguồn ảnh minh họa</a>
-          </footer>
         </main>
       </div>
       {toast && (

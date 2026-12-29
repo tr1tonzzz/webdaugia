@@ -22,7 +22,6 @@ export function Art({
         loading={large ? "eager" : "lazy"}
         onError={(e) => { e.currentTarget.style.display = "none"; e.currentTarget.nextElementSibling?.classList.add("visible"); }} />
       <Icon className="art-fallback" strokeWidth={1.1} />
-      {large && !key.startsWith("data:image/") && <a className="image-credit" href="/items/credits.html" target="_blank" rel="noreferrer">Ảnh minh họa · Nguồn ảnh</a>}
     </div>
   );
 }

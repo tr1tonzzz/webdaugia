@@ -295,6 +295,9 @@
 .room-footer > button:hover {
   background: #eedadc;
 }
+.room-footer > button:not(.room-delete-button) > span {
+  margin-left: 3px;
+}
 .room-footer > .room-delete-button {
   margin-left: auto;
   padding: 7px;

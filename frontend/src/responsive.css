@@ -555,18 +555,6 @@
 }
 .product-art > .art-fallback { display: none; }
 .product-art > .art-fallback.visible { display: block; }
-.product-art .image-credit {
-  position: absolute;
-  z-index: 3;
-  bottom: 12px;
-  right: 14px;
-  padding: 5px 9px;
-  border-radius: 5px;
-  color: white;
-  background: #252126b8;
-  font-size: 10px;
-  text-decoration: none;
-}
 .image-preview {
   display: block;
   width: 100%;
@@ -575,12 +563,6 @@
   background: #f3eeed;
   border-radius: 8px;
 }
-.asset-footer {
-  padding: 22px 0;
-  color: #837577;
-  font-size: 11px;
-}
-.asset-footer a { color: inherit; }
 .table-item {
   display: flex;
   align-items: center;

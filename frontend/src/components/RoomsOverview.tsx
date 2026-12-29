@@ -185,11 +185,13 @@ export function RoomsOverview(props: Props) {
                               </button>
                             )}
                             <button onClick={() => void openRoom(r)}>
-                              {isAdmin
-                                ? "Quản lý phòng"
-                                : user?.room_id === r.id
-                                ? "Vào lại phòng"
-                                : "Vào phòng"}
+                              <span>
+                                {isAdmin
+                                  ? "Quản lý phòng"
+                                  : user?.room_id === r.id
+                                  ? "Vào lại phòng"
+                                  : "Vào phòng"}
+                              </span>
                               <ArrowUpRight size={16} />
                             </button>
                           </div>
