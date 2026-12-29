@@ -5,9 +5,13 @@ LDLIBS = -lsqlite3
 ifneq ($(UNAME),Darwin)
 LDLIBS += -lcrypto
 endif
+SOURCES = main.c storage.c actions.c scheduler.c transport.c
+OBJECTS = $(SOURCES:.c=.o)
 all: auction-server
-auction-server: main.c
-	$(CC) $(CFLAGS) main.c -o $@ $(LDLIBS)
+auction-server: $(OBJECTS)
+	$(CC) $(CFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
+%.o: %.c server.h
+	$(CC) $(CFLAGS) -c $< -o $@
 clean:
-	rm -f auction-server
+	rm -f auction-server $(OBJECTS)
 .PHONY: all clean

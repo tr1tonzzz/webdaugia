@@ -92,6 +92,7 @@ Bản demo tự bổ sung phòng, vật phẩm, một phòng riêng, phiên đan
 | Đăng nhập / quản lý phiên | Token ngẫu nhiên 256 bit; hết hạn 24h; logout thu hồi đúng token |
 | Kiểm soát quyền phòng | Phòng công khai/riêng tư có mật khẩu; chỉ admin điều khiển hàng đợi; API kiểm tra thành viên |
 | Tạo / liệt kê phòng | Danh sách cập nhật realtime, lọc phòng đang chạy, đang tham gia, riêng tư |
+| Xóa phòng an toàn | Chỉ admin; server từ chối phòng có phiên live hoặc kết quả đã chốt; xóa item queued cùng phòng |
 | Tạo vật phẩm | Tên, mô tả, danh mục, giá đầu, mua ngay, thời lượng, lịch sớm nhất được lên sàn |
 | Xóa vật phẩm | Chỉ admin; chỉ khi còn `queued` |
 | Tham gia phòng | Một `users.room_id` nên mỗi tài khoản chỉ ở một phòng; phải rời trước khi đổi phòng |
@@ -109,7 +110,8 @@ Bản demo tự bổ sung phòng, vật phẩm, một phòng riêng, phiên đan
 - [Sổ tay bảo vệ Lập trình mạng](docs/SO-TAY-BAO-VE-LAP-TRINH-MANG.md): chức năng, công nghệ, giao thức, số đo tải và câu hỏi luyện tập.
 
 - [Sổ tay học hệ thống](docs/HUONG-DAN-HOC-HE-THONG.md): chạy dữ liệu học riêng, demo từng chức năng, HTTP/TCP/SSE, poll, buffer, timer, hạn mức, transaction, bản đồ code và câu hỏi tự kiểm tra.
-- [API thực hành](docs/API-THUC-HANH.md): đủ 20 action, request mẫu, tham số, quyền, dữ liệu trả về, mã lỗi và bài tập curl/client C.
+- [Tài liệu học theo phân công cho Bùi Huy Hoàng](docs/hoc-bao-ve/BUI-HUY-HOANG.md) và [Phạm Hải Nam](docs/hoc-bao-ve/PHAM-HAI-NAM.md): nội dung ôn riêng, vị trí code, câu hỏi và phân biệt phần mới.
+- [API thực hành](docs/API-THUC-HANH.md): 21 action hiện tại, request mẫu, tham số, quyền, dữ liệu trả về, mã lỗi và bài tập curl/client C.
 
 Đọc phần demo trong sổ tay trước, sau đó lần theo một request `bid` xuống server. Đây là tài liệu học, dùng cùng mã nguồn; không phải mẫu báo cáo nộp.
 
@@ -158,13 +160,29 @@ Xem [kết quả TCP đồng thời](docs/TCP-CONCURRENCY.md) và [đo HTTP/SSE]
 ## Cấu trúc project
 
 ```text
-server/main.c               C: DB/auth → auction engine → protocol → poll reactor
+server/server.h             Shared types, limits and module interfaces
+server/storage.c            SQLite schema/migration, auth, serialization and logs
+server/actions.c            API actions, auction rules, validation and persistence
+server/scheduler.c          FIFO advancement, auction timers and timeout settlement
+server/transport.c          HTTP/SSE/TCP parsing, framing and output queues
+server/main.c               Process setup and poll reactor lifecycle
 server/Makefile             macOS CommonCrypto / Linux OpenSSL
 client/main.c               Client TCP C/POSIX, giữ token và xử lý framing
 tests/integration.py        Kiểm thử HTTP/TCP với dữ liệu tạm
 tests/browser.mjs           Kiểm thử GUI, mobile và phản hồi muộn
-frontend/src/main.tsx       React, gọi API, EventSource, các màn hình và form
-frontend/src/style.css      Responsive, màu sắc, bố cục
+frontend/src/main.tsx       App state, API calls, routes and shared shell
+frontend/src/types.ts       Shared frontend data and action types
+frontend/src/utils.ts       Date, money, route and image helpers
+frontend/src/components/Art.tsx Image rendering and fallback
+frontend/src/components/RoomsOverview.tsx Room list, filters and room cards
+frontend/src/components/AppPages.tsx Account, inventory, history, admin and search pages
+frontend/src/components/ModalHost.tsx Login, room, item, buy and delete dialogs
+frontend/src/components/SignIn.tsx  Signed-out screen
+frontend/src/styles/base.css        Reset, typography, colors and layout tokens
+frontend/src/styles/components.css  Shared buttons, cards, forms and dialogs
+frontend/src/styles/screens.css     Page-specific layout and visual states
+frontend/src/style.css              Imports the stylesheet modules
+frontend/src/responsive.css         Breakpoints and reduced-motion rules
 frontend/vite.config.ts     Development proxy đến backend C
 frontend/nginx.conf         Production proxy/SSE trong Docker
 start.sh                    Chạy và dọn hai tiến trình
