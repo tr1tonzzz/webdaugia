@@ -107,6 +107,7 @@ function App() {
     [token],
   );
   const isAdmin = user?.role === "admin";
+  const hasSelectedRoom = selected !== null && Number.isSafeInteger(selected) && selected > 0;
   const now = Math.floor(clock + offset);
   const room = rooms.find((r) => r.id === selected);
   const live = detail?.items.find((i) => i.status === "live");
@@ -267,8 +268,9 @@ function App() {
     [live?.id, live?.current_price],
   );
   function navigate(p: string, roomId: number | null = null, searchQuery?: string, targetProfileId: number | null = null) {
+    const nextRoomId = Number.isSafeInteger(roomId) && (roomId || 0) > 0 ? roomId : null;
     const path = p === "rooms"
-      ? roomId === null ? "/rooms" : `/rooms/${roomId}`
+      ? nextRoomId === null ? "/rooms" : `/rooms/${nextRoomId}`
       : p === "search"
         ? `/search?${new URLSearchParams({ q: searchQuery || "", ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString()}`
         : p === "profile"
@@ -281,7 +283,7 @@ function App() {
     }
     setPage(p);
     if (p === "account") setAccountTab("profile");
-    setSelected(roomId);
+    setSelected(p === "rooms" ? nextRoomId : null);
     setProfileId(p === "profile" ? targetProfileId : null);
     setProfileMenu(false);
     setDetail(null);
@@ -573,7 +575,7 @@ function App() {
           </div>
         </header>
         <main>
-          {page === "rooms" && !selected && (
+          {page === "rooms" && !hasSelectedRoom && (
             <RoomsOverview
               isAdmin={isAdmin} rooms={rooms} visibleRooms={visibleRooms}
               roomQuery={roomQuery} setRoomQuery={setRoomQuery} query={query} setQuery={setQuery}
@@ -583,9 +585,9 @@ function App() {
               mutate={mutate} openRoom={openRoom}
             />
           )}
-          {page === "rooms" && selected !== null && (
+          {page === "rooms" && hasSelectedRoom && (
             <RoomDetail
-              selected={selected} room={room} user={user} isAdmin={isAdmin} busy={busy}
+              selected={selected!} room={room} user={user} isAdmin={isAdmin} busy={busy}
               detail={detail} live={live} queued={queued} remaining={remaining} amount={amount}
               now={now} queueEstimates={queueEstimates} navigate={navigate} setAmount={setAmount}
               setTargetItem={setTargetItem} setTargetRoom={setTargetRoom} setImageChoice={setImageChoice}

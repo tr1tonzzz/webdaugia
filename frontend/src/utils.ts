@@ -55,7 +55,11 @@ export function routeFromLocation() {
   const profileMatch = path.match(/^\/users\/(\d+)$/);
   if (profileMatch) return { page: "profile", selected: null, profileId: Number(profileMatch[1]), accountTab: "profile" };
   const roomMatch = path.match(/^\/rooms\/(\d+)$/);
-  if (roomMatch) return { page: "rooms", selected: Number(roomMatch[1]), profileId: null, accountTab: "profile" };
+  if (roomMatch) {
+    const roomId = Number(roomMatch[1]);
+    if (Number.isSafeInteger(roomId) && roomId > 0)
+      return { page: "rooms", selected: roomId, profileId: null, accountTab: "profile" };
+  }
   const pages: Record<string, string> = {
     "/": "rooms",
     "/rooms": "rooms",

@@ -112,11 +112,15 @@ try {
   adminPage.on('pageerror', e => errors.push(e.message));
   await adminPage.goto(`http://127.0.0.1:${web}`);
   await adminPage.getByRole('button', { name: 'Tạo phòng đấu giá', exact: true }).waitFor();
+  await adminPage.goto(`http://127.0.0.1:${web}/rooms/0`);
+  const adminOverview = adminPage.getByRole('heading', { name: 'Tổng quan quản trị' });
+  await adminOverview.waitFor();
+  assert.equal(await adminPage.locator('.room-heading .eyebrow').count(), 0, 'Invalid room ID must not render a room detail over the list');
   await adminPage.locator('article').filter({ hasText: 'Phòng kiểm tra' })
     .getByRole('button', { name: 'Vào phòng', exact: true }).click();
   await adminPage.getByRole('button', { name: 'Đăng bán', exact: true }).waitFor();
   await adminPage.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
-  const adminOverview = adminPage.getByRole('heading', { name: 'Tổng quan quản trị' });
+  await adminOverview.waitFor({ state: 'hidden' });
   for (const label of ['Danh sách vật phẩm', 'Lịch sử hoạt động', 'Quản lý người dùng', 'Tài khoản của tôi']) {
     await adminPage.getByRole('button', { name: label, exact: true }).click();
     await adminOverview.waitFor({ state: 'hidden' });
